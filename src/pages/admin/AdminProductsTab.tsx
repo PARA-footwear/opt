@@ -1,0 +1,907 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  horizontalListSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  Image as ImageIcon,
+  Trash2,
+  Search,
+  Settings,
+  CheckCircle2,
+  X,
+  ShieldCheck,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/src/lib/utils';
+import {
+  db,
+  storage,
+  collection,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  deleteField,
+  onSnapshot,
+  query,
+  orderBy,
+  ref,
+  uploadBytes,
+  getDownloadURL,
+  Timestamp,
+  writeBatch,
+  handleFirestoreError,
+  OperationType,
+} from '../../firebase';
+import { AVAILABLE_SIZES, CATEGORIES, type Product } from '../../types';
+import { useCurrency } from '../../context/SettingsContext';
+
+interface SortableImageProps {
+  key?: React.Key;
+  url: string;
+  index: number;
+  onRemove: (index: number) => void;
+}
+
+function SortableImage({ url, index, onRemove }: SortableImageProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: url,
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 10 : 1,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className="relative group aspect-square rounded-xl overflow-hidden bg-gray-100 border border-gray-200"
+    >
+      <img
+        src={url}
+        alt={`Product ${index}`}
+        className="w-full h-full object-contain p-1"
+        referrerPolicy="no-referrer"
+      />
+      <div
+        {...attributes}
+        {...listeners}
+        className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors cursor-move flex items-center justify-center"
+      >
+        <div className="opacity-0 group-hover:opacity-100 bg-white/90 p-1.5 rounded-lg shadow-sm">
+          <ImageIcon className="w-4 h-4 text-gray-600" />
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove(index);
+        }}
+        className="absolute top-2 right-2 p-1.5 bg-white/90 rounded-lg text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-50"
+      >
+        <Trash2 className="w-4 h-4" />
+      </button>
+      <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-black/50 text-white text-[10px] rounded-full backdrop-blur-sm">
+        {index + 1}
+      </div>
+    </div>
+  );
+}
+
+const initialFormState: Partial<Product> = {
+  name: '',
+  category: CATEGORIES[0],
+  price: 0,
+  sizes: [],
+  images: [],
+  inStock: true,
+  description: '',
+};
+
+export const AdminProductsTab = () => {
+  const { formatUAH } = useCurrency();
+  const [rawProducts, setRawProducts] = useState<Product[]>([]);
+  const [priceMap, setPriceMap] = useState<Record<string, number>>({});
+  const [uploading, setUploading] = useState(false);
+  const [migrating, setMigrating] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [adminCategory, setAdminCategory] = useState('Всі');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [inlinePriceEditId, setInlinePriceEditId] = useState<string | null>(null);
+  const [inlinePriceValue, setInlinePriceValue] = useState<string>('');
+  const [newProduct, setNewProduct] = useState<Partial<Product>>(initialFormState);
+  const [uploadSessionId, setUploadSessionId] = useState(() =>
+    Math.random().toString(36).substring(7)
+  );
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  useEffect(() => {
+    const q = query(collection(db, 'products'), orderBy('name'));
+    const unsubProducts = onSnapshot(
+      q,
+      (snapshot) => {
+        setRawProducts(
+          snapshot.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              name: data.name || '',
+              category: data.category || '',
+              inStock: data.inStock !== false,
+              sizes: Array.isArray(data.sizes) ? data.sizes : [],
+              images: Array.isArray(data.images) ? data.images : [],
+              description: data.description || '',
+              legacyPrice: typeof data.price === 'number' ? data.price : undefined,
+            } as Product;
+          })
+        );
+      },
+      (error) => {
+        try {
+          handleFirestoreError(error, OperationType.GET, 'products');
+        } catch {}
+      }
+    );
+
+    const unsubPrices = onSnapshot(collection(db, 'product_prices'), (snapshot) => {
+      const map: Record<string, number> = {};
+      snapshot.docs.forEach((d) => {
+        const data = d.data();
+        if (typeof data.price === 'number') map[d.id] = data.price;
+      });
+      setPriceMap(map);
+    });
+
+    return () => {
+      unsubProducts();
+      unsubPrices();
+    };
+  }, []);
+
+  const products = useMemo(
+    () =>
+      rawProducts.map((p) => ({
+        ...p,
+        price: typeof priceMap[p.id] === 'number' ? priceMap[p.id] : p.legacyPrice ?? 0,
+      })),
+    [rawProducts, priceMap]
+  );
+
+  const legacyCount = useMemo(
+    () => rawProducts.filter((p) => typeof p.legacyPrice === 'number').length,
+    [rawProducts]
+  );
+
+  const filteredProducts = useMemo(
+    () =>
+      products
+        .filter((p) => {
+          const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase());
+          const matchesCategory = adminCategory === 'Всі' || p.category === adminCategory;
+          return matchesSearch && matchesCategory;
+        })
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [products, searchTerm, adminCategory]
+  );
+
+  const handleMigrateLegacyPrices = async () => {
+    const toMigrate = rawProducts.filter((p) => typeof p.legacyPrice === 'number');
+    if (!toMigrate.length) return;
+    setMigrating(true);
+    try {
+      const batch = writeBatch(db);
+      toMigrate.forEach((p) => {
+        const finalPrice = typeof priceMap[p.id] === 'number' ? priceMap[p.id] : p.legacyPrice!;
+        batch.set(
+          doc(db, 'product_prices', p.id),
+          { price: finalPrice, updatedAt: Timestamp.now() },
+          { merge: true }
+        );
+        batch.update(doc(db, 'products', p.id), { price: deleteField() });
+      });
+      await batch.commit();
+      toast.success(`Перенесено ${toMigrate.length} цін у захищену колекцію!`);
+    } catch (err) {
+      console.error('Migration error:', err);
+      toast.error('Помилка міграції цін. Перевірте оновлені Firestore Rules.');
+    } finally {
+      setMigrating(false);
+    }
+  };
+
+  const updatePrice = async (id: string, newPrice: number) => {
+    if (isNaN(newPrice) || newPrice < 0) {
+      toast.error('Некоректна ціна');
+      return;
+    }
+    try {
+      await setDoc(
+        doc(db, 'product_prices', id),
+        { price: newPrice, updatedAt: Timestamp.now() },
+        { merge: true }
+      );
+      // Strip legacy public price if it still existed
+      const existing = rawProducts.find((p) => p.id === id);
+      if (existing && typeof existing.legacyPrice === 'number') {
+        await updateDoc(doc(db, 'products', id), { price: deleteField() });
+      }
+      toast.success('Ціну оновлено');
+      setInlinePriceEditId(null);
+    } catch (error) {
+      try {
+        handleFirestoreError(error, OperationType.UPDATE, `product_prices/${id}`);
+      } catch {}
+      toast.error('Помилка оновлення ціни');
+    }
+  };
+
+  const toggleStock = async (id: string, currentStatus: boolean) => {
+    try {
+      await updateDoc(doc(db, 'products', id), { inStock: !currentStatus });
+      toast.success(`Статус змінено: ${!currentStatus ? 'В наявності' : 'Немає'}`);
+    } catch (error) {
+      toast.error('Помилка зміни статусу');
+    }
+  };
+
+  const startEdit = (product: Product) => {
+    setEditingId(product.id);
+    setNewProduct({
+      name: product.name,
+      category: product.category,
+      price: product.price ?? 0,
+      sizes: product.sizes,
+      images: product.images,
+      inStock: product.inStock,
+      description: product.description || '',
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const resetForm = () => {
+    setEditingId(null);
+    setNewProduct(initialFormState);
+    setUploadSessionId(Math.random().toString(36).substring(7));
+  };
+
+  const processFiles = async (files: FileList | File[]) => {
+    if (!files.length) return;
+    setUploading(true);
+    const uploadedUrls: string[] = [];
+
+    try {
+      const productName = (newProduct.name || '')
+        .trim()
+        .replace(/[^a-z0-9]/gi, '_')
+        .toLowerCase();
+      const folder = productName || editingId || `new_${uploadSessionId}`;
+      for (const file of Array.from(files)) {
+        const fileRef = ref(storage, `products/${folder}/${file.name}`);
+        const snapshot = await uploadBytes(fileRef, file);
+        const url = await getDownloadURL(snapshot.ref);
+        if (!newProduct.images?.includes(url)) {
+          uploadedUrls.push(url);
+        }
+      }
+      if (uploadedUrls.length > 0) {
+        setNewProduct((prev) => ({
+          ...prev,
+          images: [...(prev.images || []), ...uploadedUrls],
+        }));
+        toast.success('Фото завантажено');
+      }
+    } catch (err) {
+      console.error('Upload error:', err);
+      toast.error('Помилка завантаження фото');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setNewProduct((prev) => {
+        const images = prev.images || [];
+        const oldIndex = images.indexOf(active.id as string);
+        const newIndex = images.indexOf(over.id as string);
+        if (oldIndex === -1 || newIndex === -1) return prev;
+        return { ...prev, images: arrayMove(images, oldIndex, newIndex) };
+      });
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProduct.images?.length) {
+      toast.error('Додайте хоча б одне фото');
+      return;
+    }
+    if (!newProduct.sizes?.length) {
+      toast.error('Виберіть хоча б один розмір');
+      return;
+    }
+
+    const toastId = toast.loading(editingId ? 'Оновлення товару...' : 'Додавання товару...');
+    try {
+      const publicData = {
+        name: (newProduct.name || '').trim(),
+        category: newProduct.category || CATEGORIES[0],
+        sizes: newProduct.sizes || [],
+        images: newProduct.images || [],
+        inStock: newProduct.inStock !== false,
+        description: (newProduct.description || '').trim(),
+      };
+      const numericPrice = Number(newProduct.price) || 0;
+
+      if (editingId) {
+        await setDoc(doc(db, 'products', editingId), { ...publicData, id: editingId });
+        await setDoc(doc(db, 'product_prices', editingId), {
+          price: numericPrice,
+          updatedAt: Timestamp.now(),
+        });
+        toast.success('Товар оновлено', { id: toastId });
+      } else {
+        const newDocRef = doc(collection(db, 'products'));
+        await setDoc(newDocRef, { ...publicData, id: newDocRef.id });
+        await setDoc(doc(db, 'product_prices', newDocRef.id), {
+          price: numericPrice,
+          updatedAt: Timestamp.now(),
+        });
+        toast.success('Товар додано', { id: toastId });
+      }
+
+      resetForm();
+    } catch (err) {
+      console.error('Error saving product:', err);
+      toast.error('Помилка при збереженні', { id: toastId });
+    }
+  };
+
+  const toggleSize = (size: string) => {
+    const currentSizes = newProduct.sizes || [];
+    if (currentSizes.includes(size)) {
+      setNewProduct({ ...newProduct, sizes: currentSizes.filter((s) => s !== size) });
+    } else {
+      setNewProduct({ ...newProduct, sizes: [...currentSizes, size].sort() });
+    }
+  };
+
+  const deleteProduct = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'products', id));
+      await deleteDoc(doc(db, 'product_prices', id)).catch(() => {});
+      toast.success('Товар видалено');
+      setConfirmDeleteId(null);
+    } catch {
+      toast.error('Помилка при видаленні');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {legacyCount > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="w-6 h-6 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-bold text-sm text-amber-950">
+                Знайдено {legacyCount} товарів із відкритими цінами у старому форматі
+              </h3>
+              <p className="text-xs text-amber-800 mt-0.5">
+                Натисніть кнопку, щоб перенести їхні ціни в захищену колекцію <code>product_prices</code> (гості більше не зможуть прочитати їх навіть через DevTools).
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleMigrateLegacyPrices}
+            disabled={migrating}
+            className="px-4 py-2.5 bg-amber-900 hover:bg-black text-white rounded-xl text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-50"
+          >
+            {migrating ? 'Переносимо...' : 'Перенести ціни в захист'}
+          </button>
+        </div>
+      )}
+
+      <div className="grid lg:grid-cols-3 gap-8">
+        {/* Form */}
+        <div className="lg:col-span-1">
+          <form
+            onSubmit={handleSave}
+            className="bg-white p-5 border border-gray-100 rounded-3xl space-y-4 sticky top-20 max-h-[85vh] overflow-y-auto shadow-sm"
+          >
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold">
+                {editingId ? 'Редагувати товар' : 'Додати товар'}
+              </h2>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="text-[10px] text-gray-400 hover:text-black font-bold uppercase tracking-widest"
+                >
+                  Скасувати
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                  Назва
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={newProduct.name || ''}
+                  onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                  Категорія
+                </label>
+                <select
+                  value={newProduct.category || CATEGORIES[0]}
+                  onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all bg-white text-sm"
+                >
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex gap-3">
+                <div className="space-y-1.5 flex-1">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Оптова ціна ($)
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    step="0.5"
+                    value={newProduct.price ?? 0}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, price: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5 flex-1">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Наявність
+                  </label>
+                  <select
+                    value={newProduct.inStock ? 'true' : 'false'}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, inStock: e.target.value === 'true' })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all bg-white text-sm"
+                  >
+                    <option value="true">В наявності</option>
+                    <option value="false">Немає</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                  Опис (опціонально)
+                </label>
+                <textarea
+                  value={newProduct.description || ''}
+                  onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all min-h-[72px] text-sm resize-none"
+                  placeholder="Матеріал, сезон, особливості..."
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Розміри в наявності
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNewProduct({ ...newProduct, sizes: [...AVAILABLE_SIZES] })}
+                      className="text-[9px] text-gray-400 hover:text-black font-bold uppercase"
+                    >
+                      Всі
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewProduct({
+                          ...newProduct,
+                          sizes: ['40', '41', '42', '43', '44', '45'],
+                        })
+                      }
+                      className="text-[9px] text-gray-400 hover:text-black font-bold uppercase"
+                    >
+                      40-45
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewProduct({ ...newProduct, sizes: [] })}
+                      className="text-[9px] text-red-400 hover:text-red-600 font-bold uppercase"
+                    >
+                      Очистити
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {AVAILABLE_SIZES.map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => toggleSize(size)}
+                      className={cn(
+                        'py-1.5 rounded-lg border text-xs font-medium transition-all',
+                        newProduct.sizes?.includes(size)
+                          ? 'border-black bg-black text-white'
+                          : 'border-gray-200 hover:border-gray-400'
+                      )}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                  Фотографії
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext
+                      items={newProduct.images || []}
+                      strategy={horizontalListSortingStrategy}
+                    >
+                      {(newProduct.images || []).map((url, index) => (
+                        <SortableImage
+                          key={url}
+                          url={url}
+                          index={index}
+                          onRemove={(idx) =>
+                            setNewProduct((prev) => ({
+                              ...prev,
+                              images: (prev.images || []).filter((_, i) => i !== idx),
+                            }))
+                          }
+                        />
+                      ))}
+                    </SortableContext>
+                  </DndContext>
+
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDragging(false);
+                      if (e.dataTransfer.files) processFiles(e.dataTransfer.files);
+                    }}
+                    className={cn(
+                      'aspect-square rounded-lg border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all',
+                      isDragging
+                        ? 'border-black bg-gray-50'
+                        : 'border-gray-200 hover:border-black hover:bg-gray-50'
+                    )}
+                  >
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => e.target.files && processFiles(e.target.files)}
+                      disabled={uploading}
+                    />
+                    {uploading ? (
+                      <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <ImageIcon className="w-4 h-4 text-gray-400" />
+                        <span className="text-[8px] text-gray-400 mt-1 font-bold uppercase">
+                          Додати
+                        </span>
+                      </>
+                    )}
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <button className="w-full bg-black text-white py-3 rounded-xl font-bold hover:bg-gray-800 transition-all text-sm">
+              {editingId ? 'Зберегти зміни' : 'Зберегти товар'}
+            </button>
+          </form>
+        </div>
+
+        {/* Product List */}
+        <div className="lg:col-span-2 space-y-4">
+          <div className="bg-white p-4 border border-gray-100 rounded-3xl space-y-3 shadow-sm">
+            <div className="flex flex-col md:flex-row gap-3 justify-between">
+              <div className="relative flex-1 min-w-[200px]">
+                <input
+                  type="text"
+                  placeholder="Пошук за назвою..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all text-sm font-medium"
+                />
+                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                {['Всі', ...CATEGORIES].map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setAdminCategory(cat)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all',
+                      adminCategory === cat
+                        ? 'bg-black text-white'
+                        : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                    )}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm">
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-gray-50 border-b border-gray-100">
+                  <tr>
+                    <th className="px-4 py-3 text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                      Товар
+                    </th>
+                    <th className="px-4 py-3 text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                      Ціна
+                    </th>
+                    <th className="px-4 py-3 text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                      Статус
+                    </th>
+                    <th className="px-4 py-3 text-[10px] font-bold uppercase text-gray-400 tracking-widest text-right">
+                      Дії
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredProducts.map((product) => (
+                    <tr
+                      key={product.id}
+                      className={cn(
+                        'hover:bg-gray-50/50 transition-colors',
+                        editingId === product.id && 'bg-gray-50'
+                      )}
+                    >
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="w-14 h-14 rounded-xl bg-gray-50 border border-gray-100 overflow-hidden flex items-center justify-center shrink-0">
+                            <img
+                              src={product.images[0]}
+                              className="max-w-full max-h-full object-contain p-1"
+                              referrerPolicy="no-referrer"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm text-gray-900 truncate">
+                              {product.name}
+                            </p>
+                            <p className="text-[10px] text-gray-400 font-medium uppercase tracking-wider">
+                              {product.category}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-2">
+                        {inlinePriceEditId === product.id ? (
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] font-bold text-gray-400">$</span>
+                              <input
+                                autoFocus
+                                type="number"
+                                step="0.5"
+                                value={inlinePriceValue}
+                                onChange={(e) => setInlinePriceValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter')
+                                    updatePrice(product.id, Number(inlinePriceValue));
+                                  if (e.key === 'Escape') setInlinePriceEditId(null);
+                                }}
+                                className="w-16 px-1.5 py-1 text-xs font-bold border border-black rounded-lg outline-none"
+                              />
+                              <button
+                                onClick={() => updatePrice(product.id, Number(inlinePriceValue))}
+                                className="p-1 text-green-600 hover:bg-green-50 rounded-lg"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setInlinePriceEditId(null)}
+                                className="p-1 text-red-600 hover:bg-red-50 rounded-lg"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div
+                            className="group cursor-pointer inline-flex flex-col"
+                            onClick={() => {
+                              setInlinePriceEditId(product.id);
+                              setInlinePriceValue(String(product.price ?? 0));
+                            }}
+                            title="Натисніть для швидкого редагування"
+                          >
+                            <div className="text-sm font-bold text-gray-900">
+                              ${product.price ?? 0}
+                            </div>
+                            <div className="text-[10px] text-gray-400 font-medium">
+                              {formatUAH(product.price ?? 0)}
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-2">
+                        <button
+                          onClick={() => toggleStock(product.id, product.inStock)}
+                          className={cn(
+                            'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all',
+                            product.inStock
+                              ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                              : 'bg-red-100 text-red-700 hover:bg-red-200'
+                          )}
+                        >
+                          {product.inStock ? 'В наявності' : 'Немає'}
+                        </button>
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        <div className="flex justify-end items-center gap-1.5">
+                          {confirmDeleteId === product.id ? (
+                            <div className="flex items-center gap-1 bg-red-50 p-1 rounded-xl border border-red-100">
+                              <button
+                                onClick={() => deleteProduct(product.id)}
+                                className="px-2 py-1 bg-red-500 text-white text-[10px] font-bold rounded-lg"
+                              >
+                                Видалити
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-1 text-gray-400 text-[10px] font-bold"
+                              >
+                                Ні
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => startEdit(product)}
+                                className="p-1.5 hover:bg-gray-100 text-gray-400 hover:text-black rounded-lg"
+                                title="Редагувати"
+                              >
+                                <Settings className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(product.id)}
+                                className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-500 rounded-lg"
+                                title="Видалити"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Cards */}
+            <div className="md:hidden divide-y divide-gray-100">
+              {filteredProducts.map((product) => (
+                <div key={product.id} className="p-4 space-y-3">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-16 h-16 rounded-2xl bg-gray-50 border border-gray-100 overflow-hidden flex items-center justify-center shrink-0">
+                      <img
+                        src={product.images[0]}
+                        className="max-w-full max-h-full object-contain p-1"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-sm text-gray-900 truncate">{product.name}</p>
+                      <p className="text-[10px] text-gray-400 font-bold uppercase">
+                        {product.category}
+                      </p>
+                      <div className="mt-1 flex items-baseline gap-2">
+                        <span className="text-sm font-black text-black">${product.price ?? 0}</span>
+                        <span className="text-[10px] text-gray-400">
+                          {formatUAH(product.price ?? 0)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <button
+                      onClick={() => toggleStock(product.id, product.inStock)}
+                      className={cn(
+                        'px-3 py-1 rounded-xl text-[10px] font-bold uppercase',
+                        product.inStock ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                      )}
+                    >
+                      {product.inStock ? 'В наявності' : 'Немає'}
+                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => startEdit(product)}
+                        className="p-2 bg-gray-100 text-gray-600 rounded-xl"
+                      >
+                        <Settings className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => deleteProduct(product.id)}
+                        className="p-2 bg-red-50 text-red-500 rounded-xl"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {filteredProducts.length === 0 && (
+              <div className="p-12 text-center text-gray-400">Товарів не знайдено</div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
