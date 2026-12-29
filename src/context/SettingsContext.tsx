@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { db, doc, onSnapshot } from '../firebase';
 import { DEFAULT_STORE_SETTINGS, type StoreSettings } from '../types';
+import { captureUtmParams, initMetaPixel } from '../lib/tracking';
 
 interface SettingsContextType {
   settings: StoreSettings;
@@ -32,6 +33,18 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [nbuRate, setNbuRate] = useState<number>(41.5);
   const [loading, setLoading] = useState<boolean>(true);
+
+  // Capture UTM params once on load
+  useEffect(() => {
+    captureUtmParams();
+  }, []);
+
+  // Init Meta Pixel if configured in settings
+  useEffect(() => {
+    if (settings.metaPixelId) {
+      initMetaPixel(settings.metaPixelId);
+    }
+  }, [settings.metaPixelId]);
 
   // Listen to store settings in Firestore
   useEffect(() => {

@@ -37,6 +37,7 @@ import {
 } from '../firebase';
 import type { InviteCode, UserProfile } from '../types';
 import { notifyAccessRequest } from '../services/telegram';
+import { getStoredUtm, trackMetaEvent } from '../lib/tracking';
 
 async function validateInviteCode(rawCode: string): Promise<InviteCode | null> {
   const code = rawCode.trim().toUpperCase();
@@ -174,6 +175,7 @@ export const AccessModal = () => {
         );
       }
 
+      const utm = getStoredUtm();
       const userProfile: UserProfile = {
         uid: cred.user.uid,
         email: phoneToAuthEmail(regPhone),
@@ -185,10 +187,17 @@ export const AccessModal = () => {
         accessStatus: validInvite ? 'approved' : 'pending',
         accessExpiresAt,
         ...(validInvite ? { inviteCodeUsed: validInvite.code } : {}),
+        ...(utm.utmSource ? { utmSource: utm.utmSource } : {}),
+        ...(utm.utmCampaign ? { utmCampaign: utm.utmCampaign } : {}),
         createdAt: Timestamp.now(),
       };
 
       await setDoc(doc(db, 'users', cred.user.uid), userProfile);
+
+      trackMetaEvent('Lead', {
+        content_name: validInvite ? 'Wholesale Invite Activation' : 'Wholesale Access Request',
+        ...(utm.utmSource ? { utm_source: utm.utmSource } : {}),
+      });
 
       if (validInvite) {
         await updateDoc(doc(db, 'invites', validInvite.code), {

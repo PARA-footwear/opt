@@ -96,6 +96,19 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
     return sorted.filter((u) => u.accessStatus === filter);
   }, [users, filter]);
 
+  const setVipDiscount = async (uid: string, discountPerPair: number) => {
+    try {
+      await updateDoc(doc(db, 'users', uid), { discountPerPair });
+      toast.success(
+        discountPerPair > 0
+          ? `Персональна знижка -$${discountPerPair}/пара активована`
+          : 'Персональну знижку знято'
+      );
+    } catch {
+      toast.error('Помилка оновлення знижки');
+    }
+  };
+
   const setAccessStatus = async (
     uid: string,
     status: AccessStatus,
@@ -481,6 +494,17 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                         Адмін
                       </span>
                     )}
+                    {u.utmSource && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        UTM: {u.utmSource}
+                        {u.utmCampaign ? ` / ${u.utmCampaign}` : ''}
+                      </span>
+                    )}
+                    {(u.discountPerPair || 0) > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900">
+                        VIP -${u.discountPerPair}/пара
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 pl-10">
@@ -530,6 +554,21 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                         На 24 год
                       </button>
                     </>
+                  )}
+
+                  {u.accessStatus === 'approved' && u.role !== 'admin' && (
+                    <select
+                      value={u.discountPerPair || 0}
+                      onChange={(e) => setVipDiscount(u.uid, Number(e.target.value))}
+                      className="px-2.5 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs font-bold outline-none cursor-pointer"
+                      title="Персональна VIP-знижка на кожну пару"
+                    >
+                      <option value={0}>Ціна: Базова</option>
+                      <option value={1}>VIP: -$1 / пара</option>
+                      <option value={2}>VIP: -$2 / пара</option>
+                      <option value={3}>VIP: -$3 / пара</option>
+                      <option value={5}>VIP: -$5 / пара</option>
+                    </select>
                   )}
 
                   {u.accessStatus === 'approved' && u.email !== PRIMARY_ADMIN_EMAIL && (

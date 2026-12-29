@@ -2,6 +2,7 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type AccessStatus = 'pending' | 'approved' | 'rejected' | 'revoked';
 export type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'completed' | 'cancelled';
+export type ProductBadge = 'none' | 'new' | 'hit' | 'sale' | 'low';
 
 export interface Product {
   id: string;
@@ -13,6 +14,7 @@ export interface Product {
   sizes: string[];
   images: string[];
   description?: string;
+  badge?: ProductBadge;
 }
 
 export interface ProductPriceDoc {
@@ -46,6 +48,8 @@ export interface Order {
   customer: OrderCustomer;
   items: CartItem[];
   total: number;
+  subtotal?: number;
+  volumeDiscountTotal?: number;
   totalPairs?: number;
   rateUsed?: number;
   createdAt: Timestamp;
@@ -67,6 +71,9 @@ export interface UserProfile {
   accessStatus: AccessStatus;
   accessExpiresAt?: Timestamp | null;
   inviteCodeUsed?: string;
+  discountPerPair?: number; // Personal VIP discount ($ per pair)
+  utmSource?: string;
+  utmCampaign?: string;
   createdAt?: Timestamp;
 }
 
@@ -82,6 +89,11 @@ export interface InviteCode {
   createdBy?: string;
 }
 
+export interface VolumeDiscountTier {
+  minPairs: number;
+  discountPerPair: number; // $ off per pair
+}
+
 export interface StoreSettings {
   rateMode: 'nbu' | 'manual';
   manualRate: number;
@@ -91,6 +103,10 @@ export interface StoreSettings {
   minOrderPairs: number;
   wholesaleNotice: string;
   telegramWebhookUrl: string;
+  volumeDiscounts: VolumeDiscountTier[];
+  metaPixelId: string;
+  heroTitle: string;
+  heroSubtitle: string;
 }
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -102,6 +118,13 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   minOrderPairs: 0,
   wholesaleNotice: 'Оптові ціни доступні після швидкої перевірки партнера',
   telegramWebhookUrl: '',
+  volumeDiscounts: [
+    { minPairs: 15, discountPerPair: 1 },
+    { minPairs: 30, discountPerPair: 2 },
+  ],
+  metaPixelId: '',
+  heroTitle: 'Закритий оптовий шоурум взуття',
+  heroSubtitle: 'Відправка в день замовлення • Опт поштучно та ростовками • Прямі ціни від постачальника',
 };
 
 export const CATEGORIES = [
@@ -115,6 +138,16 @@ export const CATEGORIES = [
 ];
 
 export const AVAILABLE_SIZES = ['39', '40', '41', '42', '43', '44', '45', '46'];
+
+export const PRODUCT_BADGE_META: Record<
+  Exclude<ProductBadge, 'none'>,
+  { label: string; className: string }
+> = {
+  new: { label: 'Новинка', className: 'bg-emerald-600 text-white' },
+  hit: { label: 'Хіт', className: 'bg-amber-500 text-white' },
+  sale: { label: 'Акція', className: 'bg-rose-600 text-white' },
+  low: { label: 'Закінчується', className: 'bg-zinc-900 text-amber-300' },
+};
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: 'Нове',

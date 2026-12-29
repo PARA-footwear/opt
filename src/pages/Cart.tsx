@@ -29,6 +29,9 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { notifyNewOrder } from '../services/telegram';
+import { calculateVolumeDiscount } from '../lib/pricing';
+import { trackMetaEvent } from '../lib/tracking';
+import { Sparkles } from 'lucide-react';
 
 function generateOrderNumber(): string {
   const now = new Date();
@@ -103,8 +106,10 @@ export const Cart = ({
     setExpandedGroups((prev) => ({ ...prev, [productId]: !prev[productId] }));
   };
 
-  const total = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const totalQuantity = items.reduce((acc, item) => acc + item.quantity, 0);
+  const volumeInfo = calculateVolumeDiscount(totalQuantity, settings.volumeDiscounts);
+  const total = Math.max(1, Number((subtotal - volumeInfo.totalSavings).toFixed(2)));
   const minPairs = settings.minOrderPairs || 0;
   const belowMinPairs = minPairs > 0 && totalQuantity < minPairs;
 
@@ -147,6 +152,8 @@ export const Cart = ({
         orderNumber,
         customer: customerPayload,
         items,
+        subtotal,
+        volumeDiscountTotal: volumeInfo.totalSavings,
         total,
         totalPairs: totalQuantity,
         rateUsed: rate,
@@ -155,6 +162,12 @@ export const Cart = ({
       };
 
       await addDoc(collection(db, 'orders'), orderData);
+
+      trackMetaEvent('Purchase', {
+        value: total,
+        currency: 'USD',
+        num_items: totalQuantity,
+      });
 
       // Save delivery info to user profile for faster future orders
       updateDoc(doc(db, 'users', user.uid), {
@@ -534,13 +547,65 @@ export const Cart = ({
         </div>
 
         <div className="space-y-6">
-          <div className="bg-gray-900 text-white p-7 rounded-3xl sticky top-24">
-            <h2 className="text-xl font-bold mb-6">Підсумок</h2>
+          <div className="bg-zinc-950 text-white p-7 rounded-3xl sticky top-24 shadow-xl shadow-zinc-950/15">
+            <h2 className="text-xl font-black mb-5">Підсумок</h2>
+
+            {/* Volume Discount Progress Bar */}
+            {(volumeInfo.activeTier || volumeInfo.nextTier) && (
+              <div className="mb-5 p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {volumeInfo.activeTier
+                      ? `Оптова знижка -$${volumeInfo.discountPerPair}/пара`
+                      : 'Знижка за обсяг'}
+                  </span>
+                  {volumeInfo.nextTier && (
+                    <span className="text-zinc-400">
+                      {totalQuantity}/{volumeInfo.nextTier.minPairs} пар
+                    </span>
+                  )}
+                </div>
+                <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400 rounded-full transition-all duration-300"
+                    style={{ width: `${volumeInfo.progressPercent}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-zinc-300">
+                  {volumeInfo.nextTier ? (
+                    <>
+                      Додайте ще <strong>{volumeInfo.pairsToNext} пар</strong> для знижки{' '}
+                      <strong className="text-emerald-300">
+                        -${volumeInfo.nextTier.discountPerPair}/пара
+                      </strong>
+                    </>
+                  ) : (
+                    <span className="text-emerald-300 font-semibold">
+                      Максимальна знижка активна! Ви економите ${volumeInfo.totalSavings}
+                    </span>
+                  )}
+                </p>
+              </div>
+            )}
+
             <div className="space-y-3.5 mb-6">
               <div className="flex justify-between text-gray-400 text-sm">
                 <span>Всього пар</span>
                 <span className="font-bold text-white">{totalQuantity}</span>
               </div>
+              {volumeInfo.totalSavings > 0 && (
+                <>
+                  <div className="flex justify-between text-gray-400 text-sm">
+                    <span>Сума без знижки</span>
+                    <span>${subtotal}</span>
+                  </div>
+                  <div className="flex justify-between text-emerald-400 text-sm font-bold">
+                    <span>Знижка за обсяг</span>
+                    <span>-${volumeInfo.totalSavings}</span>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between text-gray-400 text-sm">
                 <span>Курс ($)</span>
                 <span>{rate.toFixed(2)} грн</span>

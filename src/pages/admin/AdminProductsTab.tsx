@@ -24,6 +24,10 @@ import {
   CheckCircle2,
   X,
   ShieldCheck,
+  Table2,
+  Download,
+  Upload,
+  Save,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -47,7 +51,13 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../../firebase';
-import { AVAILABLE_SIZES, CATEGORIES, type Product } from '../../types';
+import {
+  AVAILABLE_SIZES,
+  CATEGORIES,
+  PRODUCT_BADGE_META,
+  type Product,
+  type ProductBadge,
+} from '../../types';
 import { useCurrency } from '../../context/SettingsContext';
 
 interface SortableImageProps {
@@ -115,6 +125,7 @@ const initialFormState: Partial<Product> = {
   images: [],
   inStock: true,
   description: '',
+  badge: 'none',
 };
 
 export const AdminProductsTab = () => {
@@ -130,6 +141,11 @@ export const AdminProductsTab = () => {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [inlinePriceEditId, setInlinePriceEditId] = useState<string | null>(null);
   const [inlinePriceValue, setInlinePriceValue] = useState<string>('');
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkDrafts, setBulkDrafts] = useState<
+    Record<string, { price: number; category: string; inStock: boolean; badge: ProductBadge }>
+  >({});
+  const [savingBulk, setSavingBulk] = useState(false);
   const [newProduct, setNewProduct] = useState<Partial<Product>>(initialFormState);
   const [uploadSessionId, setUploadSessionId] = useState(() =>
     Math.random().toString(36).substring(7)
@@ -156,6 +172,7 @@ export const AdminProductsTab = () => {
               sizes: Array.isArray(data.sizes) ? data.sizes : [],
               images: Array.isArray(data.images) ? data.images : [],
               description: data.description || '',
+              badge: (data.badge as ProductBadge) || 'none',
               legacyPrice: typeof data.price === 'number' ? data.price : undefined,
             } as Product;
           })
@@ -279,6 +296,7 @@ export const AdminProductsTab = () => {
       images: product.images,
       inStock: product.inStock,
       description: product.description || '',
+      badge: product.badge || 'none',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -356,6 +374,7 @@ export const AdminProductsTab = () => {
         images: newProduct.images || [],
         inStock: newProduct.inStock !== false,
         description: (newProduct.description || '').trim(),
+        badge: (newProduct.badge as ProductBadge) || 'none',
       };
       const numericPrice = Number(newProduct.price) || 0;
 
@@ -389,6 +408,147 @@ export const AdminProductsTab = () => {
       setNewProduct({ ...newProduct, sizes: currentSizes.filter((s) => s !== size) });
     } else {
       setNewProduct({ ...newProduct, sizes: [...currentSizes, size].sort() });
+    }
+  };
+
+  const enterBulkMode = () => {
+    const drafts: Record<
+      string,
+      { price: number; category: string; inStock: boolean; badge: ProductBadge }
+    > = {};
+    products.forEach((p) => {
+      drafts[p.id] = {
+        price: p.price ?? 0,
+        category: p.category,
+        inStock: p.inStock,
+        badge: p.badge || 'none',
+      };
+    });
+    setBulkDrafts(drafts);
+    setBulkMode(true);
+  };
+
+  const handleSaveBulk = async () => {
+    setSavingBulk(true);
+    try {
+      const batch = writeBatch(db);
+      let changed = 0;
+      for (const p of products) {
+        const d = bulkDrafts[p.id];
+        if (!d) continue;
+        const priceChanged = (p.price ?? 0) !== Number(d.price);
+        const metaChanged =
+          p.category !== d.category ||
+          p.inStock !== d.inStock ||
+          (p.badge || 'none') !== d.badge;
+
+        if (metaChanged) {
+          batch.update(doc(db, 'products', p.id), {
+            category: d.category,
+            inStock: d.inStock,
+            badge: d.badge,
+          });
+          changed += 1;
+        }
+        if (priceChanged) {
+          batch.set(
+            doc(db, 'product_prices', p.id),
+            { price: Math.max(0, Number(d.price) || 0), updatedAt: Timestamp.now() },
+            { merge: true }
+          );
+          changed += 1;
+        }
+      }
+      if (changed === 0) {
+        toast.info('Змін не виявлено');
+      } else {
+        await batch.commit();
+        toast.success('Масові зміни збережено!');
+      }
+      setBulkMode(false);
+    } catch (err) {
+      console.error('Bulk save error:', err);
+      toast.error('Помилка масового збереження');
+    } finally {
+      setSavingBulk(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const header = ['id', 'name', 'category', 'price_usd', 'inStock', 'badge'].join(',');
+    const rows = products.map((p) =>
+      [
+        p.id,
+        `"${(p.name || '').replace(/"/g, '""')}"`,
+        `"${(p.category || '').replace(/"/g, '""')}"`,
+        p.price ?? 0,
+        p.inStock ? '1' : '0',
+        p.badge || 'none',
+      ].join(',')
+    );
+    const csv = '\uFEFF' + [header, ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `braxton-opt-products-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('CSV-прайс експортовано');
+  };
+
+  const handleImportCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+      if (lines.length < 2) {
+        toast.error('Файл порожній');
+        return;
+      }
+      const batch = writeBatch(db);
+      let updated = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.replace(/^"|"$/g, '').trim());
+        const [idOrEmpty, name, category, priceStr, stockStr, badgeStr] = cols;
+        const match =
+          products.find((p) => p.id === idOrEmpty) ||
+          products.find((p) => p.name.toLowerCase() === (name || '').toLowerCase());
+        if (!match) continue;
+
+        const price = Number(priceStr);
+        const inStock = stockStr !== '0' && stockStr?.toLowerCase() !== 'false';
+        const badge = (['none', 'new', 'hit', 'sale', 'low'].includes(badgeStr)
+          ? badgeStr
+          : match.badge || 'none') as ProductBadge;
+
+        batch.update(doc(db, 'products', match.id), {
+          ...(category ? { category } : {}),
+          inStock,
+          badge,
+        });
+        if (!isNaN(price) && price >= 0) {
+          batch.set(
+            doc(db, 'product_prices', match.id),
+            { price, updatedAt: Timestamp.now() },
+            { merge: true }
+          );
+        }
+        updated += 1;
+      }
+
+      if (updated > 0) {
+        await batch.commit();
+        toast.success(`Оновлено ${updated} товарів з CSV`);
+      } else {
+        toast.error('Не знайдено збігів за ID або назвою моделі');
+      }
+    } catch (err) {
+      console.error('CSV import error:', err);
+      toast.error('Помилка імпорту CSV');
     }
   };
 
@@ -650,6 +810,25 @@ export const AdminProductsTab = () => {
               </div>
             </div>
 
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                Бейдж на картці
+              </label>
+              <select
+                value={newProduct.badge || 'none'}
+                onChange={(e) =>
+                  setNewProduct({ ...newProduct, badge: e.target.value as ProductBadge })
+                }
+                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-sm font-medium"
+              >
+                <option value="none">Без бейджа</option>
+                <option value="new">Новинка</option>
+                <option value="hit">Хіт продажів</option>
+                <option value="sale">Акція</option>
+                <option value="low">Закінчується</option>
+              </select>
+            </div>
+
             <button className="w-full bg-black text-white py-3 rounded-xl font-bold hover:bg-gray-800 transition-all text-sm">
               {editingId ? 'Зберегти зміни' : 'Зберегти товар'}
             </button>
@@ -687,8 +866,138 @@ export const AdminProductsTab = () => {
                 ))}
               </div>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
+              <div className="flex flex-wrap items-center gap-2">
+                {!bulkMode ? (
+                  <button
+                    type="button"
+                    onClick={enterBulkMode}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
+                  >
+                    <Table2 className="w-3.5 h-3.5" />
+                    Масове редагування
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleSaveBulk}
+                      disabled={savingBulk}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {savingBulk ? 'Зберігаємо...' : 'Зберегти всі зміни'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBulkMode(false)}
+                      className="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold"
+                    >
+                      Скасувати
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Експорт CSV
+                </button>
+                <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  Імпорт CSV
+                  <input type="file" accept=".csv,text/csv" onChange={handleImportCsv} className="hidden" />
+                </label>
+              </div>
+            </div>
           </div>
 
+          {bulkMode ? (
+            <div className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-zinc-950 text-white uppercase tracking-wider text-[10px]">
+                    <tr>
+                      <th className="px-3 py-3">Модель</th>
+                      <th className="px-2 py-3">Категорія</th>
+                      <th className="px-2 py-3">Ціна ($)</th>
+                      <th className="px-2 py-3">Бейдж</th>
+                      <th className="px-2 py-3 text-center">Наявність</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {filteredProducts.map((p) => {
+                      const d = bulkDrafts[p.id] || {
+                        price: p.price ?? 0,
+                        category: p.category,
+                        inStock: p.inStock,
+                        badge: p.badge || 'none',
+                      };
+                      const updateDraft = (patch: Partial<typeof d>) =>
+                        setBulkDrafts((prev) => ({ ...prev, [p.id]: { ...d, ...patch } }));
+                      return (
+                        <tr key={p.id} className="hover:bg-gray-50">
+                          <td className="px-3 py-2 font-bold text-gray-900 whitespace-nowrap">
+                            {p.name}
+                          </td>
+                          <td className="px-2 py-2">
+                            <select
+                              value={d.category}
+                              onChange={(e) => updateDraft({ category: e.target.value })}
+                              className="px-2 py-1 rounded-lg border border-gray-200 bg-white font-medium outline-none focus:border-black"
+                            >
+                              {CATEGORIES.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-2 py-2">
+                            <input
+                              type="number"
+                              step="0.5"
+                              value={d.price}
+                              onChange={(e) => updateDraft({ price: Number(e.target.value) })}
+                              className="w-20 px-2 py-1 rounded-lg border border-gray-200 font-bold outline-none focus:border-black"
+                            />
+                          </td>
+                          <td className="px-2 py-2">
+                            <select
+                              value={d.badge}
+                              onChange={(e) =>
+                                updateDraft({ badge: e.target.value as ProductBadge })
+                              }
+                              className="px-2 py-1 rounded-lg border border-gray-200 bg-white font-medium outline-none focus:border-black"
+                            >
+                              <option value="none">—</option>
+                              <option value="new">Новинка</option>
+                              <option value="hit">Хіт</option>
+                              <option value="sale">Акція</option>
+                              <option value="low">Закінчується</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={d.inStock}
+                              onChange={(e) => updateDraft({ inStock: e.target.checked })}
+                              className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
           <div className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm">
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left">
@@ -900,6 +1209,7 @@ export const AdminProductsTab = () => {
               <div className="p-12 text-center text-gray-400">Товарів не знайдено</div>
             )}
           </div>
+          )}
         </div>
       </div>
     </div>

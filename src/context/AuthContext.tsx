@@ -21,6 +21,7 @@ interface AuthContextType {
   isAdmin: boolean;
   canViewPrices: boolean;
   isAccessExpired: boolean;
+  vipDiscount: number;
   accessModalOpen: boolean;
   accessModalTab: AuthModalTab;
   prefillInviteCode: string;
@@ -35,6 +36,7 @@ const AuthContext = createContext<AuthContextType>({
   isAdmin: false,
   canViewPrices: false,
   isAccessExpired: false,
+  vipDiscount: 0,
   accessModalOpen: false,
   accessModalTab: 'register',
   prefillInviteCode: '',
@@ -103,6 +105,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 : data.accessStatus || (data.role === 'admin' ? 'approved' : 'pending'),
               accessExpiresAt: data.accessExpiresAt ?? null,
               inviteCodeUsed: data.inviteCodeUsed,
+              discountPerPair: typeof data.discountPerPair === 'number' ? data.discountPerPair : 0,
+              utmSource: data.utmSource,
+              utmCampaign: data.utmCampaign,
               createdAt: data.createdAt,
             });
             setLoading(false);
@@ -181,6 +186,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     isAdmin || (profile?.accessStatus === 'approved' && !isAccessExpired)
   );
 
+  const vipDiscount = !isAdmin && typeof profile?.discountPerPair === 'number' && profile.discountPerPair > 0
+    ? profile.discountPerPair
+    : 0;
+
   return (
     <AuthContext.Provider
       value={{
@@ -190,6 +199,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         isAdmin,
         canViewPrices,
         isAccessExpired,
+        vipDiscount,
         accessModalOpen,
         accessModalTab,
         prefillInviteCode,

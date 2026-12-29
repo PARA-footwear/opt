@@ -7,9 +7,10 @@ import type { Order, UserProfile } from '../types';
 import { AdminProductsTab } from './admin/AdminProductsTab';
 import { AdminOrdersTab } from './admin/AdminOrdersTab';
 import { AdminClientsTab } from './admin/AdminClientsTab';
+import { AdminAnalyticsTab } from './admin/AdminAnalyticsTab';
 import { AdminSettingsTab } from './admin/AdminSettingsTab';
 
-type AdminTab = 'products' | 'orders' | 'clients' | 'settings';
+type AdminTab = 'products' | 'orders' | 'clients' | 'analytics' | 'settings';
 
 export const Admin = () => {
   const { isAdmin, loading: authLoading } = useAuth();
@@ -47,6 +48,9 @@ export const Admin = () => {
               accessStatus: data.accessStatus || (data.role === 'admin' ? 'approved' : 'pending'),
               accessExpiresAt: data.accessExpiresAt ?? null,
               inviteCodeUsed: data.inviteCodeUsed,
+              discountPerPair: typeof data.discountPerPair === 'number' ? data.discountPerPair : 0,
+              utmSource: data.utmSource,
+              utmCampaign: data.utmCampaign,
               createdAt: data.createdAt,
             };
           })
@@ -125,6 +129,18 @@ export const Admin = () => {
           </button>
 
           <button
+            onClick={() => setActiveTab('analytics')}
+            className={cn(
+              'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all',
+              activeTab === 'analytics'
+                ? 'bg-white text-black shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            )}
+          >
+            Аналітика
+          </button>
+
+          <button
             onClick={() => setActiveTab('settings')}
             className={cn(
               'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all',
@@ -141,6 +157,7 @@ export const Admin = () => {
       {activeTab === 'products' && <AdminProductsTab />}
       {activeTab === 'orders' && <AdminOrdersTab orders={orders} />}
       {activeTab === 'clients' && <AdminClientsTab users={users} />}
+      {activeTab === 'analytics' && <AdminAnalyticsTab orders={orders} users={users} />}
       {activeTab === 'settings' && <AdminSettingsTab />}
     </div>
   );

@@ -18,6 +18,8 @@ import { cn } from '@/src/lib/utils';
 import type { Product, CartItem } from '../types';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
+import { getEffectivePrice } from '../lib/pricing';
+import { Calculator } from 'lucide-react';
 
 export const ProductModal = ({
   product,
@@ -30,18 +32,24 @@ export const ProductModal = ({
   onAddToCart: (item: CartItem) => void;
   cartItems: CartItem[];
 }) => {
-  const { formatUAH, getTelegramUrl, getViberUrl } = useSettings();
-  const { user, canViewPrices, openAccessModal } = useAuth();
+  const { formatUAH, rate, getTelegramUrl, getViberUrl } = useSettings();
+  const { user, canViewPrices, vipDiscount, openAccessModal } = useAuth();
 
   const [individualQuantities, setIndividualQuantities] = useState<Record<string, number>>(
     product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {})
   );
   const [activeImage, setActiveImage] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
+  const [showMarginCalc, setShowMarginCalc] = useState(false);
   const tapStartPos = useRef({ x: 0, y: 0 });
 
-  const hasPrice = canViewPrices && typeof product.price === 'number';
-  const unitPrice = product.price ?? 0;
+  const effectivePrice = getEffectivePrice(product.price, vipDiscount);
+  const hasPrice = canViewPrices && typeof effectivePrice === 'number';
+  const unitPrice = effectivePrice ?? 0;
+  const costUAH = Math.round(unitPrice * rate);
+  const [retailPriceUAH, setRetailPriceUAH] = useState<number>(() =>
+    Math.max(500, Math.round((costUAH * 1.6) / 50) * 50)
+  );
 
   const nextImage = () => {
     setActiveImage((prev) => (prev + 1) % product.images.length);
@@ -489,7 +497,65 @@ export const ProductModal = ({
                   </div>
                 </div>
 
-                <div className="mt-6 space-y-3">
+                <div className="mt-4 space-y-3">
+                  {/* Margin Calculator toggle */}
+                  <div className="border border-gray-200 rounded-2xl overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowMarginCalc((v) => !v)}
+                      className="w-full px-3.5 py-2.5 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-xs font-bold text-gray-700 transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calculator className="w-3.5 h-3.5 text-emerald-600" />
+                        Калькулятор вашої маржі
+                      </span>
+                      <span className="text-emerald-700">
+                        {retailPriceUAH > costUAH
+                          ? `+${(retailPriceUAH - costUAH).toLocaleString('uk-UA')} грн/пара`
+                          : 'Відкрити'}
+                      </span>
+                    </button>
+                    {showMarginCalc && (
+                      <div className="p-3.5 bg-white space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-gray-500 font-medium">Ваша роздрібна ціна (грн):</span>
+                          <input
+                            type="number"
+                            step={50}
+                            value={retailPriceUAH}
+                            onChange={(e) => setRetailPriceUAH(Math.max(0, Number(e.target.value)))}
+                            className="w-24 px-2.5 py-1 rounded-lg border border-gray-200 font-bold text-right outline-none focus:border-black"
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min={costUAH}
+                          max={Math.max(costUAH * 3, 4000)}
+                          step={50}
+                          value={retailPriceUAH}
+                          onChange={(e) => setRetailPriceUAH(Number(e.target.value))}
+                          className="w-full accent-emerald-600"
+                        />
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <div className="bg-emerald-50 rounded-xl p-2 text-center">
+                            <div className="text-[10px] text-emerald-700 font-bold uppercase">Прибуток з 1 пари</div>
+                            <div className="text-sm font-black text-emerald-800">
+                              +{(retailPriceUAH - costUAH).toLocaleString('uk-UA')} грн
+                            </div>
+                          </div>
+                          <div className="bg-zinc-900 text-white rounded-xl p-2 text-center">
+                            <div className="text-[10px] text-zinc-400 font-bold uppercase">
+                              З ростовки ({product.sizes.length} пар)
+                            </div>
+                            <div className="text-sm font-black">
+                              +{((retailPriceUAH - costUAH) * product.sizes.length).toLocaleString('uk-UA')} грн
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     onClick={handleAdd}
                     disabled={totalPairsSelected === 0 || !product.inStock}

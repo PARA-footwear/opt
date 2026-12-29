@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Package, Copy, Truck, ChevronRight, Lock } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Package, Copy, Truck, ChevronRight, Lock, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { db, collection, query, where, orderBy, onSnapshot } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/SettingsContext';
-import { ORDER_STATUS_LABELS, type Order, type OrderStatus } from '../types';
+import { ORDER_STATUS_LABELS, type CartItem, type Order, type OrderStatus } from '../types';
 
 const STATUS_BADGE: Record<OrderStatus, string> = {
   pending: 'bg-amber-100 text-amber-800',
@@ -16,9 +16,14 @@ const STATUS_BADGE: Record<OrderStatus, string> = {
   cancelled: 'bg-red-100 text-red-700',
 };
 
-export const ClientOrders = () => {
+export const ClientOrders = ({
+  onRepeatOrder,
+}: {
+  onRepeatOrder?: (items: CartItem[]) => void;
+}) => {
   const { user, canViewPrices, openAccessModal } = useAuth();
   const { formatUAH } = useCurrency();
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -188,8 +193,24 @@ export const ClientOrders = () => {
                   ))}
                 </div>
 
-                <div className="text-xs text-gray-400 pt-2 border-t border-gray-50">
-                  Доставка: {order.customer.city}, {order.customer.delivery}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-50">
+                  <div className="text-xs text-gray-400">
+                    Доставка: {order.customer.city}, {order.customer.delivery}
+                  </div>
+                  {onRepeatOrder && order.items?.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onRepeatOrder(order.items);
+                        toast.success('Товари з замовлення додано в кошик');
+                        navigate('/cart');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Повторити замовлення
+                    </button>
+                  )}
                 </div>
               </div>
             );

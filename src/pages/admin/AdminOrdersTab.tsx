@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Search, Truck, Trash2, Check, Package, Table2 } from 'lucide-react';
+import { Copy, Search, Truck, Trash2, Check, Package, Table2, Printer, Send, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { db, doc, updateDoc, deleteDoc } from '../../firebase';
@@ -7,6 +7,7 @@ import { ORDER_STATUS_LABELS, type Order, type OrderStatus } from '../../types';
 import { useCurrency } from '../../context/SettingsContext';
 import { formatOrderForClipboard } from '../../services/telegram';
 import { OrderSizeMatrix } from '../../components/OrderSizeMatrix';
+import { openWarehousePickingSheet } from '../../lib/printTemplates';
 
 const STATUS_STYLE: Record<OrderStatus, string> = {
   pending: 'bg-amber-100 text-amber-800',
@@ -259,7 +260,59 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openWarehousePickingSheet(order, formatUAH)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold transition-colors"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Лист збірки
+                    </button>
+
+                    {(() => {
+                      const digits = (order.customer?.phone || '').replace(/\D/g, '');
+                      const normPhone = digits.length === 10 && digits.startsWith('0') ? `38${digits}` : digits;
+                      const ttnVal = (ttnDrafts[order.id || ''] ?? order.ttn ?? '').trim();
+                      const clientMsg = ttnVal
+                        ? `Добрий день! Ваше замовлення ${order.orderNumber ? `#${order.orderNumber} ` : ''}відправлено.\nТТН Нової Пошти: ${ttnVal}\nСума: $${order.total} (${formatUAH(order.total)}). Дякуємо за співпрацю!`
+                        : `Добрий день! Ваше замовлення ${order.orderNumber ? `#${order.orderNumber} ` : ''}прийнято в роботу (${totalPairs} пар, $${order.total} / ${formatUAH(order.total)}).`;
+                      return (
+                        <>
+                          {normPhone && (
+                            <a
+                              href={`https://t.me/+${normPhone}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => {
+                                navigator.clipboard.writeText(clientMsg).catch(() => {});
+                                toast.success('Текст для клієнта скопійовано — вставте в Telegram');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#229ED9]/10 hover:bg-[#229ED9]/20 text-[#229ED9] rounded-xl text-xs font-bold transition-colors"
+                              title="Відкрити Telegram клієнта (текст скопіюється в буфер)"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              TG
+                            </a>
+                          )}
+                          {normPhone && (
+                            <a
+                              href={`viber://chat?number=%2B${normPhone}`}
+                              onClick={() => {
+                                navigator.clipboard.writeText(clientMsg).catch(() => {});
+                                toast.success('Текст для клієнта скопійовано — вставте у Viber');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#7360F2]/10 hover:bg-[#7360F2]/20 text-[#7360F2] rounded-xl text-xs font-bold transition-colors"
+                              title="Відкрити Viber клієнта (текст скопіюється в буфер)"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              Viber
+                            </a>
+                          )}
+                        </>
+                      );
+                    })()}
+
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(
@@ -277,7 +330,7 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-bold text-gray-700"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      Копіювати текст
+                      Текст
                     </button>
 
                     {order.id && confirmDeleteId === order.id ? (

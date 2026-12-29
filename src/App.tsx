@@ -62,6 +62,15 @@ export default function App() {
 
   const clearCart = () => setCart([]);
 
+  const repeatOrder = (items: CartItem[]) => {
+    items.forEach((item) => {
+      addToCart({
+        ...item,
+        id: `${item.productId}-${item.type}-${item.size || ''}-${Math.random().toString(36).slice(2, 6)}`,
+      });
+    });
+  };
+
   return (
     <SettingsProvider>
       <AuthProvider>
@@ -82,7 +91,7 @@ export default function App() {
                     />
                   }
                 />
-                <Route path="/orders" element={<ClientOrders />} />
+                <Route path="/orders" element={<ClientOrders onRepeatOrder={repeatOrder} />} />
                 <Route path="/admin" element={<Admin />} />
               </Routes>
             </main>

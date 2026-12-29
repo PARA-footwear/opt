@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Send } from 'lucide-react';
+import { Save, Send, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { db, doc, setDoc } from '../../firebase';
 import { useSettings } from '../../context/SettingsContext';
-import type { StoreSettings } from '../../types';
+import type { StoreSettings, VolumeDiscountTier } from '../../types';
 import { notifyAccessRequest } from '../../services/telegram';
 
 export const AdminSettingsTab = () => {
@@ -20,10 +20,19 @@ export const AdminSettingsTab = () => {
     e.preventDefault();
     setSaving(true);
     try {
+      const cleanTiers = (form.volumeDiscounts || [])
+        .map((t) => ({
+          minPairs: Math.max(1, Number(t.minPairs) || 0),
+          discountPerPair: Math.max(0.5, Number(t.discountPerPair) || 0),
+        }))
+        .sort((a, b) => a.minPairs - b.minPairs);
+
       await setDoc(doc(db, 'settings', 'store'), {
         ...form,
         manualRate: Number(form.manualRate) || 42,
         minOrderPairs: Math.max(0, Number(form.minOrderPairs) || 0),
+        volumeDiscounts: cleanTiers,
+        metaPixelId: (form.metaPixelId || '').trim(),
       });
       toast.success('Налаштування збережено');
     } catch (err) {
@@ -32,6 +41,22 @@ export const AdminSettingsTab = () => {
     } finally {
       setSaving(false);
     }
+  };
+
+  const updateTier = (idx: number, patch: Partial<VolumeDiscountTier>) => {
+    const next = [...(form.volumeDiscounts || [])];
+    next[idx] = { ...next[idx], ...patch };
+    setForm({ ...form, volumeDiscounts: next });
+  };
+
+  const addTier = () => {
+    const next = [...(form.volumeDiscounts || []), { minPairs: 20, discountPerPair: 1 }];
+    setForm({ ...form, volumeDiscounts: next });
+  };
+
+  const removeTier = (idx: number) => {
+    const next = (form.volumeDiscounts || []).filter((_, i) => i !== idx);
+    setForm({ ...form, volumeDiscounts: next });
   };
 
   const handleTestTelegram = async () => {
@@ -104,12 +129,66 @@ export const AdminSettingsTab = () => {
         )}
       </div>
 
-      {/* Manager Contacts */}
+      {/* Volume Discounts */}
+      <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="font-bold text-base text-gray-900">Шкала знижок за обсяг у кошику</h3>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Мотивує оптовика добирати пари до наступної знижки (автоматичний прогрес-бар у кошику)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={addTier}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-800 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" /> Додати рівень
+          </button>
+        </div>
+
+        <div className="space-y-2.5">
+          {(form.volumeDiscounts || []).map((tier, idx) => (
+            <div key={idx} className="flex items-center gap-2.5 bg-gray-50 p-3 rounded-2xl">
+              <span className="text-xs font-bold text-gray-500">Від</span>
+              <input
+                type="number"
+                min={1}
+                value={tier.minPairs}
+                onChange={(e) => updateTier(idx, { minPairs: Number(e.target.value) })}
+                className="w-20 px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-bold text-center outline-none focus:border-black"
+              />
+              <span className="text-xs font-bold text-gray-500">пар → знижка -$</span>
+              <input
+                type="number"
+                step="0.5"
+                min={0.5}
+                value={tier.discountPerPair}
+                onChange={(e) => updateTier(idx, { discountPerPair: Number(e.target.value) })}
+                className="w-20 px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-bold text-center outline-none focus:border-black"
+              />
+              <span className="text-xs text-gray-400">/ пара</span>
+              <button
+                type="button"
+                onClick={() => removeTier(idx)}
+                className="ml-auto p-1.5 text-gray-400 hover:text-red-500 rounded-lg"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+          {(form.volumeDiscounts || []).length === 0 && (
+            <p className="text-xs text-gray-400">Знижки за обсяг вимкнено</p>
+          )}
+        </div>
+      </div>
+
+      {/* Manager Contacts & Showroom Hero */}
       <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-4">
         <div>
-          <h3 className="font-bold text-base text-gray-900">Контакти менеджера (кнопки швидкого зв'язку)</h3>
+          <h3 className="font-bold text-base text-gray-900">Контакти менеджера та банер для реклами</h3>
           <p className="text-xs text-gray-400 mt-0.5">
-            Показуються оптовикам на екрані очікування доступу, щоб вони могли одразу написати вам
+            Показуються оптовикам на головній та на екрані очікування доступу
           </p>
         </div>
 
@@ -169,16 +248,46 @@ export const AdminSettingsTab = () => {
 
         <div className="space-y-1">
           <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
-            Текст на банері для гостей (з реклами)
+            Заголовок шоуруму для гостей (з реклами)
           </label>
           <input
             type="text"
-            value={form.wholesaleNotice}
-            onChange={(e) => setForm({ ...form, wholesaleNotice: e.target.value })}
-            placeholder="Оптові ціни доступні після швидкої перевірки партнера"
+            value={form.heroTitle || ''}
+            onChange={(e) => setForm({ ...form, heroTitle: e.target.value })}
+            placeholder="Закритий оптовий шоурум взуття"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+            Підзаголовок / Умови роботи
+          </label>
+          <input
+            type="text"
+            value={form.heroSubtitle || ''}
+            onChange={(e) => setForm({ ...form, heroSubtitle: e.target.value })}
+            placeholder="Відправка в день замовлення • Опт поштучно та ростовками • Прямі ціни"
             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
           />
         </div>
+      </div>
+
+      {/* Meta Pixel (FB / IG Ads) */}
+      <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-3">
+        <div>
+          <h3 className="font-bold text-base text-gray-900">Meta Pixel ID (Facebook / Instagram Ads)</h3>
+          <p className="text-xs text-gray-400 mt-0.5">
+            Автоматично відправляє події <code>Lead</code> (заявка на доступ) та <code>Purchase</code> (оформлене замовлення) для оптимізації реклами.
+          </p>
+        </div>
+        <input
+          type="text"
+          value={form.metaPixelId || ''}
+          onChange={(e) => setForm({ ...form, metaPixelId: e.target.value })}
+          placeholder="Наприклад: 123456789012345"
+          className="w-full max-w-sm px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-mono"
+        />
       </div>
 
       {/* Secure Telegram Webhook */}
