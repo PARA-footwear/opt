@@ -5,6 +5,7 @@ import {
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut,
   onAuthStateChanged,
   User as FirebaseUser,
@@ -38,6 +39,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+auth.languageCode = 'uk';
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 
@@ -83,7 +85,11 @@ function getSecondaryAuth() {
   return getAuth(secondaryApp);
 }
 
-export async function createClientAccountAsAdmin(rawPhone: string, password: string): Promise<{ uid: string; email: string; phone: string }> {
+export async function createClientAccountAsAdmin(
+  rawPhone: string,
+  password: string,
+  rawEmail?: string
+): Promise<{ uid: string; email: string; phone: string }> {
   const digits = normalizePhone(rawPhone);
   if (!isValidPhone(digits)) {
     throw new Error('Некоректний номер телефону');
@@ -91,7 +97,8 @@ export async function createClientAccountAsAdmin(rawPhone: string, password: str
   if (password.length < 6) {
     throw new Error('Пароль має містити щонайменше 6 символів');
   }
-  const email = phoneToAuthEmail(digits);
+  const cleanEmail = (rawEmail || '').trim().toLowerCase();
+  const email = cleanEmail.includes('@') ? cleanEmail : phoneToAuthEmail(digits);
   const secondaryAuth = getSecondaryAuth();
   try {
     const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
@@ -122,14 +129,28 @@ export const signInWithGoogle = async () => {
   }
 };
 
+export const signInWithEmailOrPhone = async (identifier: string, password: string) => {
+  const clean = identifier.trim();
+  const email = clean.includes('@') ? clean.toLowerCase() : phoneToAuthEmail(clean);
+  return signInWithEmailAndPassword(auth, email, password);
+};
+
 export const signInWithPhoneAndPassword = async (rawPhone: string, password: string) => {
   const email = phoneToAuthEmail(rawPhone);
   return signInWithEmailAndPassword(auth, email, password);
 };
 
+export const registerWithEmailAndPassword = async (rawEmail: string, password: string) => {
+  return createUserWithEmailAndPassword(auth, rawEmail.trim().toLowerCase(), password);
+};
+
 export const registerWithPhoneAndPassword = async (rawPhone: string, password: string) => {
   const email = phoneToAuthEmail(rawPhone);
   return createUserWithEmailAndPassword(auth, email, password);
+};
+
+export const resetPasswordByEmail = async (rawEmail: string) => {
+  return sendPasswordResetEmail(auth, rawEmail.trim().toLowerCase());
 };
 
 export const logout = async () => {

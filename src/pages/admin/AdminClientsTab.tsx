@@ -59,6 +59,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
 
   // Manual client creation form
   const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newCity, setNewCity] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -155,7 +156,11 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
     e.preventDefault();
     setCreatingClient(true);
     try {
-      const { uid, email, phone } = await createClientAccountAsAdmin(newPhone, newPassword);
+      const { uid, email, phone } = await createClientAccountAsAdmin(
+        newPhone,
+        newPassword,
+        newEmail
+      );
       const profile: UserProfile = {
         uid,
         email,
@@ -169,11 +174,13 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
       };
       await setDoc(doc(db, 'users', uid), profile);
 
-      const copyText = `Доступ до оптового каталогу BRAXTON.OPT:\nСайт: ${window.location.origin}${window.location.pathname}\nТелефон: ${phone}\nПароль: ${newPassword}`;
+      const loginLabel = newEmail.trim() ? `Email: ${email}` : `Телефон: ${phone}`;
+      const copyText = `Доступ до оптового каталогу BRAXTON.OPT:\nСайт: ${window.location.origin}${window.location.pathname}\n${loginLabel}\nПароль: ${newPassword}`;
       navigator.clipboard.writeText(copyText).catch(() => {});
       toast.success('Клієнта створено! Дані для входу скопійовано в буфер обміну.');
 
       setNewName('');
+      setNewEmail('');
       setNewPhone('');
       setNewCity('');
       setNewPassword('');
@@ -256,6 +263,13 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
               value={newPhone}
               onChange={(e) => setNewPhone(e.target.value)}
               placeholder="Телефон (+380...) *"
+              className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+            />
+            <input
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="Email (для скидання пароля)"
               className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
             />
             <input
