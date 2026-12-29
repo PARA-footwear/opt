@@ -15,6 +15,9 @@ import {
   KeyRound,
   Search,
   X,
+  RefreshCw,
+  Send,
+  Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -33,7 +36,9 @@ import {
   PRIMARY_ADMIN_EMAIL,
   createClientAccountAsAdmin,
   resetPasswordByEmail,
+  adminSetClientPassword,
   formatUaPhoneInput,
+  normalizePhone,
 } from '../../firebase';
 import {
   ACCESS_STATUS_LABELS,
@@ -51,6 +56,11 @@ function generateInviteCode(length = 8): string {
   return result;
 }
 
+function generateReadablePassword(): string {
+  const digits = Math.floor(100000 + Math.random() * 900000);
+  return `bx${digits}`;
+}
+
 const ACCESS_BADGE: Record<AccessStatus, string> = {
   pending: 'bg-amber-100 text-amber-800',
   approved: 'bg-green-100 text-green-800',
@@ -62,6 +72,10 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
   const [filter, setFilter] = useState<'pending' | 'approved' | 'all'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmResetUid, setConfirmResetUid] = useState<string | null>(null);
+  const [passwordModalUser, setPasswordModalUser] = useState<UserProfile | null>(null);
+  const [generatedPassword, setGeneratedPassword] = useState('');
+  const [settingPassword, setSettingPassword] = useState(false);
+  const [passwordSavedMessage, setPasswordSavedMessage] = useState<string | null>(null);
   const [invites, setInvites] = useState<InviteCode[]>([]);
 
   // Manual client creation form
@@ -124,6 +138,41 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
       setConfirmResetUid(null);
     } catch (err: any) {
       toast.error(`Помилка надсилання: ${err.code || err.message}`);
+    }
+  };
+
+  const openPasswordModal = (u: UserProfile) => {
+    setPasswordModalUser(u);
+    setGeneratedPassword(generateReadablePassword());
+    setPasswordSavedMessage(null);
+    setSettingPassword(false);
+  };
+
+  const handleConfirmSetPassword = async () => {
+    if (!passwordModalUser) return;
+    const pwd = generatedPassword.trim();
+    if (pwd.length < 6) {
+      toast.error('Пароль має містити щонайменше 6 символів');
+      return;
+    }
+    setSettingPassword(true);
+    try {
+      await adminSetClientPassword(passwordModalUser.uid, pwd);
+      const isRealEmail =
+        passwordModalUser.email && !passwordModalUser.email.endsWith('@braxton-opt.local');
+      const loginLine = isRealEmail
+        ? `Логін (Email): ${passwordModalUser.email}`
+        : `Логін (Телефон): ${passwordModalUser.phone || passwordModalUser.email}`;
+      const siteUrl = `${window.location.origin}${window.location.pathname}`;
+      const msg = `Ваш новий пароль для оптового каталогу BRAXTON.OPT:\nСайт: ${siteUrl}\n${loginLine}\nНовий пароль: ${pwd}`;
+      setPasswordSavedMessage(msg);
+      navigator.clipboard.writeText(msg).catch(() => {});
+      toast.success('Новий пароль встановлено і скопійовано в буфер обміну!');
+    } catch (err: any) {
+      console.error('Set password error:', err);
+      toast.error(err?.message || 'Помилка зміни пароля');
+    } finally {
+      setSettingPassword(false);
     }
   };
 
@@ -537,6 +586,18 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                     </button>
                   )}
 
+                  {u.email !== PRIMARY_ADMIN_EMAIL && (
+                    <button
+                      type="button"
+                      onClick={() => openPasswordModal(u)}
+                      className="inline-flex items-center gap-1 px-2.5 py-2 bg-black hover:bg-gray-800 text-white rounded-xl text-xs font-bold transition-colors"
+                      title="Згенерувати новий пароль та скопіювати для відправки клієнту"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Новий пароль
+                    </button>
+                  )}
+
                   {u.email && !u.email.endsWith('@braxton-opt.local') && (
                     confirmResetUid === u.uid ? (
                       <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-300 px-2.5 py-1.5 rounded-xl">
@@ -566,7 +627,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                         title={`Надіслати посилання для встановлення нового пароля на ${u.email}`}
                       >
                         <KeyRound className="w-3.5 h-3.5" />
-                        Скинути пароль
+                        Лист скидання
                       </button>
                     )
                   )}
@@ -590,6 +651,141 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
           )}
         </div>
       </div>
+
+      {/* Generate / Set New Password Modal */}
+      {passwordModalUser && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !settingPassword && setPasswordModalUser(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-extrabold text-gray-900">
+                  Новий пароль для клієнта
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {passwordModalUser.displayName || 'Клієнт'} •{' '}
+                  {passwordModalUser.phone || passwordModalUser.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={settingPassword}
+                onClick={() => setPasswordModalUser(null)}
+                className="p-1.5 rounded-full hover:bg-gray-100 text-gray-400 hover:text-black"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!passwordSavedMessage ? (
+              <>
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-bold uppercase text-gray-400">
+                    Новий пароль (від 6 символів)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={generatedPassword}
+                      onChange={(e) => setGeneratedPassword(e.target.value)}
+                      className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-base font-mono font-bold tracking-wider"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setGeneratedPassword(generateReadablePassword())}
+                      className="px-3.5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs inline-flex items-center gap-1.5"
+                      title="Згенерувати інший пароль"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    Старий пароль клієнта перестане діяти одразу після підтвердження.
+                  </p>
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={settingPassword}
+                    onClick={() => setPasswordModalUser(null)}
+                    className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold"
+                  >
+                    Скасувати
+                  </button>
+                  <button
+                    type="button"
+                    disabled={settingPassword || generatedPassword.trim().length < 6}
+                    onClick={handleConfirmSetPassword}
+                    className="flex-1 py-2.5 rounded-xl bg-black hover:bg-gray-800 text-white text-sm font-bold disabled:opacity-50"
+                  >
+                    {settingPassword ? 'Зберігаємо...' : 'Встановити пароль'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="bg-green-50 border border-green-200 rounded-2xl p-4 space-y-2">
+                  <div className="flex items-center gap-1.5 text-green-800 text-xs font-extrabold uppercase">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Пароль змінено та скопійовано
+                  </div>
+                  <pre className="text-xs text-gray-800 whitespace-pre-wrap font-sans bg-white border border-green-100 rounded-xl p-3 select-all">
+                    {passwordSavedMessage}
+                  </pre>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(passwordSavedMessage);
+                      toast.success('Скопійовано!');
+                    }}
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-black hover:bg-gray-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    Скопіювати текст
+                  </button>
+
+                  {passwordModalUser.phone && (
+                    <>
+                      <a
+                        href={`https://t.me/+${normalizePhone(passwordModalUser.phone)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="py-2.5 px-3.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        Telegram
+                      </a>
+                      <a
+                        href={`viber://chat?number=%2B${normalizePhone(passwordModalUser.phone)}`}
+                        className="py-2.5 px-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        Viber
+                      </a>
+                    </>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPasswordModalUser(null)}
+                  className="w-full py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-black"
+                >
+                  Закрити
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -32,6 +32,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { toast } from 'sonner';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -41,6 +42,7 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 auth.languageCode = 'uk';
 export const storage = getStorage(app);
+export const functions = getFunctions(app, 'europe-central2');
 export const googleProvider = new GoogleAuthProvider();
 
 export const PRIMARY_ADMIN_EMAIL = 'thecupoftea1000@gmail.com';
@@ -184,6 +186,15 @@ export const registerWithPhoneAndPassword = async (rawPhone: string, password: s
 
 export const resetPasswordByEmail = async (rawEmail: string) => {
   return sendPasswordResetEmail(auth, rawEmail.trim().toLowerCase());
+};
+
+export const adminSetClientPassword = async (targetUid: string, newPassword: string) => {
+  const callable = httpsCallable<{ targetUid: string; newPassword: string }, { ok: boolean; uid: string }>(
+    functions,
+    'adminSetUserPassword'
+  );
+  const res = await callable({ targetUid, newPassword });
+  return res.data;
 };
 
 export const logout = async () => {
