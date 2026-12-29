@@ -124,7 +124,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   ],
   metaPixelId: '',
   heroTitle: 'Закритий оптовий шоурум взуття',
-  heroSubtitle: 'Відправка в день замовлення • Опт поштучно та ростовками • Прямі ціни від постачальника',
+  heroSubtitle: 'Виготовлення під замовлення 1–2 тижні • Опт поштучно та ростовками • Власне виробництво',
 };
 
 export const CATEGORIES = [

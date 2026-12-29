@@ -37,7 +37,7 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="aspect-[3/4] overflow-hidden rounded-xl sm:rounded-2xl bg-[#f4f4f5] relative flex items-center justify-center">
+      <div className="aspect-square overflow-hidden rounded-xl sm:rounded-2xl bg-[#f4f4f5] relative flex items-center justify-center">
         {activeImg && (
           <img
             src={activeImg}

@@ -354,7 +354,7 @@ export const AccessModal = () => {
                       ? 'Термін дії гостьового прайсу закінчився. Напишіть менеджеру, щоб отримати постійний доступ оптового партнера.'
                       : profile?.accessStatus === 'revoked' || profile?.accessStatus === 'rejected'
                       ? 'Зв’яжіться з менеджером, якщо вважаєте, що сталася помилка або хочете уточнити умови опту.'
-                      : 'Менеджер перевірить ваші дані та відкриє оптові ціни. Як тільки доступ буде підтверджено — ціни з’являться автоматично.'}
+                      : 'Наш менеджер зателефонує вам найближчим часом для підтвердження та відкриє доступ до оптових цін.'}
                   </p>
 
                   {profile?.phone && (
@@ -410,34 +410,6 @@ export const AccessModal = () => {
                   )}
                 </div>
 
-                {/* Invite code activation for pending/expired users */}
-                {profile?.accessStatus === 'pending' && (
-                  <form
-                    onSubmit={handleActivateInviteForExistingUser}
-                    className="pt-4 border-t border-gray-100 space-y-2.5"
-                  >
-                    <label className="text-[11px] font-bold uppercase tracking-widest text-gray-400 block">
-                      Отримали інвайт-код від менеджера?
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={pendingInviteInput}
-                        onChange={(e) => setPendingInviteInput(e.target.value.toUpperCase())}
-                        placeholder="Введіть код"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold uppercase tracking-wider"
-                      />
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="px-4 py-2.5 bg-black text-white rounded-xl text-sm font-bold hover:bg-gray-800 transition-colors disabled:opacity-50"
-                      >
-                        Активувати
-                      </button>
-                    </div>
-                  </form>
-                )}
-
                 <div className="pt-2 flex items-center justify-between text-xs">
                   <button
                     onClick={closeAccessModal}
@@ -467,7 +439,7 @@ export const AccessModal = () => {
                   <p className="text-xs text-gray-500">
                     {tab === 'login'
                       ? 'Увійдіть за номером телефону та паролем'
-                      : 'Заповніть коротку форму — доступ відкривається після швидкої перевірки'}
+                      : 'Залиште заявку — наш менеджер зателефонує вам та відкриє доступ до цін'}
                   </p>
                 </div>
 
@@ -654,32 +626,12 @@ export const AccessModal = () => {
                       </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                        Інвайт-код (якщо є)
-                      </label>
-                      <div className="relative">
-                        <Ticket className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={inviteCode}
-                          onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                          placeholder="Необов'язково"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm uppercase tracking-wider font-medium"
-                        />
-                      </div>
-                    </div>
-
                     <button
                       type="submit"
                       disabled={submitting}
                       className="w-full bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50 mt-1"
                     >
-                      {submitting
-                        ? 'Надсилаємо...'
-                        : inviteCode.trim()
-                        ? 'Активувати доступ і показати ціни'
-                        : 'Подати заявку на оптовий доступ'}
+                      {submitting ? 'Надсилаємо...' : 'Подати заявку на оптовий доступ'}
                     </button>
                   </form>
                 )}

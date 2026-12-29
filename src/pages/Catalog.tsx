@@ -272,14 +272,14 @@ export const Catalog = ({
 
               <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
                 {user
-                  ? 'Напишіть менеджеру у Telegram або Viber для миттєвої активації, або введіть інвайт-код.'
+                  ? 'Наш менеджер зателефонує вам для підтвердження та відкриє доступ. Якщо потрібно швидше — напишіть у Telegram або Viber.'
                   : settings.heroSubtitle || settings.wholesaleNotice}
               </p>
 
               <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold text-zinc-300">
                 <span className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
                   <Truck className="w-3.5 h-3.5 text-emerald-400" />
-                  Відправка в день замовлення
+                  Виготовлення 1–2 тижні
                 </span>
                 <span className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
                   <Layers className="w-3.5 h-3.5 text-emerald-400" />
@@ -294,10 +294,10 @@ export const Catalog = ({
 
             <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 lg:w-64">
               <button
-                onClick={() => openAccessModal(user ? 'register' : 'register')}
+                onClick={() => openAccessModal('register')}
                 className="w-full px-6 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm transition-all shadow-lg shadow-emerald-500/20"
               >
-                {user ? 'Статус / Ввести інвайт-код' : 'Відкрити оптові ціни за 30 сек'}
+                {user ? 'Статус заявки' : 'Відкрити оптові ціни'}
               </button>
 
               {!user && (

@@ -607,17 +607,17 @@ export const ProductModal = ({
                       </h3>
                       <p className="text-xs text-gray-500 mt-1 leading-relaxed">
                         {user
-                          ? 'Як тільки менеджер підтвердить ваш акаунт, ціни відкриються автоматично.'
-                          : 'Подайте коротку заявку за 15 секунд або увійдіть за номером телефону, щоб побачити оптовий прайс та оформити замовлення.'}
+                          ? 'Наш менеджер зателефонує вам для підтвердження, і оптові ціни відкриються автоматично.'
+                          : 'Залиште заявку на доступ — наш менеджер зателефонує вам, підтвердить акаунт та відкриє оптові ціни.'}
                       </p>
                     </div>
                   </div>
 
                   <button
-                    onClick={() => openAccessModal(user ? 'register' : 'register')}
+                    onClick={() => openAccessModal('register')}
                     className="w-full bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold text-sm transition-all"
                   >
-                    {user ? 'Статус заявки / Ввести інвайт' : 'Отримати оптові ціни'}
+                    {user ? 'Статус заявки' : 'Відкрити оптові ціни'}
                   </button>
 
                   {(tgUrl || viberUrl) && (

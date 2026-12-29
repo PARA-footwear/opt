@@ -120,7 +120,7 @@ export const Admin = () => {
                 : 'text-gray-500 hover:text-gray-700'
             )}
           >
-            <span>Клієнти та інвайти</span>
+            <span>Клієнти</span>
             {pendingClientsCount > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] leading-none">
                 {pendingClientsCount}

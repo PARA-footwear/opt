@@ -267,7 +267,7 @@ export const AdminSettingsTab = () => {
             type="text"
             value={form.heroSubtitle || ''}
             onChange={(e) => setForm({ ...form, heroSubtitle: e.target.value })}
-            placeholder="Відправка в день замовлення • Опт поштучно та ростовками • Прямі ціни"
+            placeholder="Виготовлення під замовлення 1–2 тижні • Опт поштучно та ростовками • Власне виробництво"
             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
           />
         </div>

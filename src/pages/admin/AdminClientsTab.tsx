@@ -225,9 +225,8 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
 
   return (
     <div className="space-y-8">
-      {/* Top Grid: Create Client + Create Invite */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Manual client creation */}
+      {/* Create Client Manually */}
+      <div className="max-w-2xl">
         <form
           onSubmit={handleCreateClient}
           className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm space-y-4"
@@ -285,128 +284,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
             {creatingClient ? 'Створюємо...' : 'Створити та скопіювати доступ'}
           </button>
         </form>
-
-        {/* Invite Generator */}
-        <form
-          onSubmit={handleCreateInvite}
-          className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm space-y-4"
-        >
-          <div className="flex items-center gap-2">
-            <Ticket className="w-5 h-5 text-black" />
-            <div>
-              <h3 className="font-bold text-base text-gray-900">Згенерувати інвайт-посилання</h3>
-              <p className="text-xs text-gray-400">
-                Клієнт переходить за посиланням, реєструється і одразу бачить ціни
-              </p>
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              value={inviteLabel}
-              onChange={(e) => setInviteLabel(e.target.value)}
-              placeholder="Мітка (напр. Лід Instagram)"
-              className="sm:col-span-3 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-            />
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase text-gray-400">Використань</label>
-              <select
-                value={inviteMaxUses}
-                onChange={(e) => setInviteMaxUses(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-bold outline-none"
-              >
-                <option value={1}>1 раз (одноразовий)</option>
-                <option value={5}>До 5 разів</option>
-                <option value={0}>Без обмежень</option>
-              </select>
-            </div>
-            <div className="sm:col-span-2 space-y-1">
-              <label className="text-[10px] font-bold uppercase text-gray-400">
-                Термін доступу до цін
-              </label>
-              <select
-                value={inviteDurationHours}
-                onChange={(e) => setInviteDurationHours(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-bold outline-none"
-              >
-                <option value={0}>Постійний доступ</option>
-                <option value={24}>Гостьовий на 24 години</option>
-                <option value={72}>На 3 дні</option>
-                <option value={168}>На 7 днів</option>
-              </select>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="w-full py-2.5 bg-black hover:bg-gray-800 text-white rounded-xl text-sm font-bold transition-colors"
-          >
-            Створити та скопіювати посилання
-          </button>
-        </form>
       </div>
-
-      {/* Active Invites List */}
-      {invites.length > 0 && (
-        <div className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm">
-          <div className="px-5 py-4 border-b border-gray-100 bg-gray-50/50">
-            <h3 className="font-bold text-sm text-gray-900">Інвайт-посилання ({invites.length})</h3>
-          </div>
-          <div className="divide-y divide-gray-100">
-            {invites.map((inv) => (
-              <div
-                key={inv.code}
-                className="px-5 py-3 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-black text-sm bg-gray-100 px-2.5 py-0.5 rounded-lg">
-                      {inv.code}
-                    </span>
-                    <span className="text-sm font-semibold text-gray-800">{inv.label}</span>
-                    {inv.accessDurationHours > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
-                        {inv.accessDurationHours} год
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    Використано: {inv.usedCount} / {inv.maxUses === 0 ? '∞' : inv.maxUses}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => copyInviteLink(inv.code)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-bold"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    Посилання
-                  </button>
-                  <button
-                    onClick={() =>
-                      updateDoc(doc(db, 'invites', inv.code), { active: !inv.active })
-                    }
-                    className={cn(
-                      'px-3 py-1.5 rounded-xl text-xs font-bold',
-                      inv.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-                    )}
-                  >
-                    {inv.active ? 'Активний' : 'Вимкнено'}
-                  </button>
-                  <button
-                    onClick={() => deleteDoc(doc(db, 'invites', inv.code))}
-                    className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Clients & Access Requests */}
       <div className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm">
