@@ -13,6 +13,8 @@ import {
   Store,
   MapPin,
   KeyRound,
+  Search,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -57,6 +59,8 @@ const ACCESS_BADGE: Record<AccessStatus, string> = {
 
 export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
   const [filter, setFilter] = useState<'pending' | 'approved' | 'all'>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [confirmResetUid, setConfirmResetUid] = useState<string | null>(null);
   const [invites, setInvites] = useState<InviteCode[]>([]);
 
   // Manual client creation form
@@ -90,19 +94,33 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
   );
 
   const filteredUsers = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, '');
     const sorted = [...users].sort((a, b) => {
       if (a.accessStatus === 'pending' && b.accessStatus !== 'pending') return -1;
       if (b.accessStatus === 'pending' && a.accessStatus !== 'pending') return 1;
       return (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0);
     });
-    if (filter === 'all') return sorted;
-    return sorted.filter((u) => u.accessStatus === filter);
-  }, [users, filter]);
+    return sorted.filter((u) => {
+      if (filter !== 'all' && u.accessStatus !== filter) return false;
+      if (!q) return true;
+      const phoneDigits = (u.phone || '').replace(/\D/g, '');
+      return (
+        (u.displayName || '').toLowerCase().includes(q) ||
+        (u.phone || '').toLowerCase().includes(q) ||
+        (qDigits.length >= 3 && phoneDigits.includes(qDigits)) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        (u.city || '').toLowerCase().includes(q) ||
+        (u.businessInfo || '').toLowerCase().includes(q)
+      );
+    });
+  }, [users, filter, searchTerm]);
 
   const handleSendPasswordReset = async (email: string) => {
     try {
       await resetPasswordByEmail(email);
-      toast.success(`Лист для скидання пароля надіслано на ${email} (перевірте також «Спам»)`);
+      toast.success(`Посилання для нового пароля надіслано на ${email} (клієнт сам задасть пароль)`);
+      setConfirmResetUid(null);
     } catch (err: any) {
       toast.error(`Помилка надсилання: ${err.code || err.message}`);
     }
@@ -313,42 +331,65 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
 
       {/* Clients & Access Requests */}
       <div className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm">
-        <div className="p-5 border-b border-gray-100 bg-gray-50/50 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-gray-900">Клієнти та заявки на доступ</h2>
-            <p className="text-xs text-gray-400 mt-0.5">
-              Схвалюйте нових оптовиків в 1 клік — ціни відкриються у них миттєво
-            </p>
+        <div className="p-5 border-b border-gray-100 bg-gray-50/50 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">Клієнти та заявки на доступ</h2>
+              <p className="text-xs text-gray-400 mt-0.5">
+                Схвалюйте нових оптовиків в 1 клік — ціни відкриються у них миттєво
+              </p>
+            </div>
+
+            <div className="flex bg-gray-100 p-1 rounded-xl">
+              <button
+                onClick={() => setFilter('pending')}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
+                  filter === 'pending' ? 'bg-white text-black shadow-sm' : 'text-gray-500'
+                )}
+              >
+                Очікують ({pendingCount})
+              </button>
+              <button
+                onClick={() => setFilter('approved')}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
+                  filter === 'approved' ? 'bg-white text-black shadow-sm' : 'text-gray-500'
+                )}
+              >
+                Схвалені
+              </button>
+              <button
+                onClick={() => setFilter('all')}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
+                  filter === 'all' ? 'bg-white text-black shadow-sm' : 'text-gray-500'
+                )}
+              >
+                Всі ({users.length})
+              </button>
+            </div>
           </div>
 
-          <div className="flex bg-gray-100 p-1 rounded-xl">
-            <button
-              onClick={() => setFilter('pending')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
-                filter === 'pending' ? 'bg-white text-black shadow-sm' : 'text-gray-500'
-              )}
-            >
-              Очікують ({pendingCount})
-            </button>
-            <button
-              onClick={() => setFilter('approved')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
-                filter === 'approved' ? 'bg-white text-black shadow-sm' : 'text-gray-500'
-              )}
-            >
-              Схвалені
-            </button>
-            <button
-              onClick={() => setFilter('all')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
-                filter === 'all' ? 'bg-white text-black shadow-sm' : 'text-gray-500'
-              )}
-            >
-              Всі ({users.length})
-            </button>
+          {/* Search Clients */}
+          <div className="relative max-w-md">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Пошук за телефоном, ім'ям, Email, містом..."
+              className="w-full pl-10 pr-9 py-2 rounded-xl bg-white border border-gray-200 focus:border-black outline-none text-sm"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -494,15 +535,37 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                   )}
 
                   {u.email && !u.email.endsWith('@braxton-opt.local') && (
-                    <button
-                      type="button"
-                      onClick={() => handleSendPasswordReset(u.email)}
-                      className="inline-flex items-center gap-1 px-2.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-colors"
-                      title={`Надіслати посилання для скидання пароля на ${u.email}`}
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                      Скинути пароль
-                    </button>
+                    confirmResetUid === u.uid ? (
+                      <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-300 px-2.5 py-1.5 rounded-xl">
+                        <span className="text-[11px] font-bold text-amber-950">
+                          Надіслати лист скидання?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleSendPasswordReset(u.email)}
+                          className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold"
+                        >
+                          Так
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResetUid(null)}
+                          className="px-2 py-1 rounded-lg bg-white border border-gray-200 text-gray-600 hover:text-black text-[11px] font-bold"
+                        >
+                          Ні
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetUid(u.uid)}
+                        className="inline-flex items-center gap-1 px-2.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-colors"
+                        title={`Надіслати посилання для встановлення нового пароля на ${u.email}`}
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        Скинути пароль
+                      </button>
+                    )
                   )}
 
                   {u.email !== PRIMARY_ADMIN_EMAIL && (
