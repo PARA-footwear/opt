@@ -19,7 +19,7 @@ export const OrderSizeMatrix = ({
   const [includeHeaderAndFooter, setIncludeHeaderAndFooter] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const { sizes, rows, colTotals, grandTotal } = useMemo(() => {
+  const { sizes, rows, grandTotal } = useMemo(() => {
     const sizeSet = new Set<string>(BASE_SIZES);
     const modelMap = new Map<string, Record<string, number>>();
 
@@ -46,17 +46,11 @@ export const OrderSizeMatrix = ({
         return { name, sizeCounts, total };
       });
 
-    const totalsBySize: Record<string, number> = {};
-    sortedSizes.forEach((s) => {
-      totalsBySize[s] = sortedModels.reduce((sum, row) => sum + (row.sizeCounts[s] || 0), 0);
-    });
-
     const totalAll = sortedModels.reduce((sum, row) => sum + row.total, 0);
 
     return {
       sizes: sortedSizes,
       rows: sortedModels,
-      colTotals: totalsBySize,
       grandTotal: totalAll,
     };
   }, [items]);
@@ -74,8 +68,8 @@ export const OrderSizeMatrix = ({
     });
 
     if (includeHeaderAndFooter) {
-      const footerCells = sizes.map((s) => (colTotals[s] ? String(colTotals[s]) : ''));
-      lines.push(['Всього', ...footerCells, String(grandTotal)].join('\t'));
+      const emptySizeCells = sizes.map(() => '');
+      lines.push(['Всього', ...emptySizeCells, String(grandTotal)].join('\t'));
     }
 
     try {
@@ -158,23 +152,12 @@ export const OrderSizeMatrix = ({
             ))}
 
             {/* Summary Row */}
-            <tr className="bg-slate-100/80">
-              <td className="py-2.5 pr-4 text-right font-bold text-gray-700 bg-white">
+            <tr>
+              <td className="py-2.5 pr-4 text-right font-bold text-gray-700" colSpan={sizes.length + 1}>
                 Всього
               </td>
-              {sizes.map((size) => {
-                const total = colTotals[size] || 0;
-                return (
-                  <td
-                    key={size}
-                    className="border border-gray-700 border-t-2 text-center font-mono font-bold text-gray-900 h-10"
-                  >
-                    {total > 0 ? total : ''}
-                  </td>
-                );
-              })}
-              <td className="w-3 sm:w-4 border-t-2 border-gray-700 bg-slate-100/80" />
-              <td className="border border-gray-700 border-t-2 text-center font-mono font-black text-emerald-700 h-10">
+              <td className="w-3 sm:w-4" />
+              <td className="border border-gray-700 border-t-2 text-center font-mono font-black text-emerald-700 bg-slate-100/80 h-10">
                 {grandTotal}
               </td>
             </tr>
