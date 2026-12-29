@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Search, Truck, Trash2, Check, Package } from 'lucide-react';
+import { Copy, Search, Truck, Trash2, Check, Package, Table2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { db, doc, updateDoc, deleteDoc } from '../../firebase';
 import { ORDER_STATUS_LABELS, type Order, type OrderStatus } from '../../types';
 import { useCurrency } from '../../context/SettingsContext';
 import { formatOrderForClipboard } from '../../services/telegram';
+import { OrderSizeMatrix } from '../../components/OrderSizeMatrix';
 
 const STATUS_STYLE: Record<OrderStatus, string> = {
   pending: 'bg-amber-100 text-amber-800',
@@ -21,6 +22,7 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
   const { formatUAH } = useCurrency();
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [showCombinedMatrix, setShowCombinedMatrix] = useState(false);
   const [ttnDrafts, setTtnDrafts] = useState<Record<string, string>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -38,6 +40,11 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
       );
     });
   }, [orders, statusFilter, searchTerm]);
+
+  const combinedItems = useMemo(
+    () => filtered.flatMap((o) => o.items || []),
+    [filtered]
+  );
 
   const handleStatusChange = async (orderId: string, status: OrderStatus) => {
     try {
@@ -75,16 +82,38 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="bg-white p-4 border border-gray-100 rounded-3xl shadow-sm flex flex-col md:flex-row gap-3 justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Пошук за №, клієнтом, телефоном, ТТН..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-          />
+      <div className="bg-white p-4 border border-gray-100 rounded-3xl shadow-sm space-y-3">
+        <div className="flex flex-col md:flex-row gap-3 justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Пошук за №, клієнтом, телефоном, ТТН..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+            />
+          </div>
+
+          {filtered.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setShowCombinedMatrix((v) => !v)}
+              className={cn(
+                'inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap',
+                showCombinedMatrix
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+              )}
+            >
+              <Table2 className="w-4 h-4" />
+              <span>
+                {showCombinedMatrix
+                  ? 'Сховати загальну зведену'
+                  : `Загальна зведена (${filtered.length} зам.)`}
+              </span>
+            </button>
+          )}
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto pb-1 md:pb-0">
@@ -115,6 +144,14 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
         </div>
       </div>
 
+      {/* Combined summary matrix across filtered orders */}
+      {showCombinedMatrix && filtered.length > 0 && (
+        <OrderSizeMatrix
+          items={combinedItems}
+          title={`Загальна зведена таблиця (${filtered.length} замовлень)`}
+        />
+      )}
+
       {/* Orders List */}
       {filtered.length === 0 ? (
         <div className="bg-white border border-gray-100 rounded-3xl p-14 text-center text-gray-400">
@@ -122,7 +159,7 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
           Замовлень не знайдено
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {filtered.map((order) => {
             const totalPairs =
               order.totalPairs || order.items.reduce((sum, i) => sum + i.quantity, 0);
@@ -140,9 +177,9 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
             return (
               <div
                 key={order.id}
-                className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm space-y-4"
+                className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm space-y-5"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-gray-100">
+                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-gray-100">
                   <div>
                     <div className="flex items-center flex-wrap gap-2">
                       <span className="font-black text-base text-gray-900">
@@ -193,26 +230,15 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                   </div>
                 </div>
 
-                {/* Items */}
-                <div className="grid sm:grid-cols-2 gap-2 text-xs">
-                  {order.items.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between bg-gray-50 px-3 py-2 rounded-xl"
-                    >
-                      <span className="font-medium text-gray-800 truncate pr-2">
-                        {item.name} <strong className="text-black">({item.size})</strong> ×{' '}
-                        {item.quantity}
-                      </span>
-                      <span className="font-bold text-gray-900 shrink-0">
-                        ${item.price * item.quantity}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                {/* Size Matrix Table */}
+                <OrderSizeMatrix
+                  items={order.items}
+                  title="Зведена таблиця по моделях"
+                  compact
+                />
 
                 {/* TTN & Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-50">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100">
                   <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
                     <Truck className="w-4 h-4 text-gray-400 shrink-0" />
                     <input
@@ -246,12 +272,12 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                             ttn: order.ttn,
                           })
                         );
-                        toast.success('Деталі замовлення скопійовано');
+                        toast.success('Текст замовлення скопійовано');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-bold text-gray-700"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      Копіювати
+                      Копіювати текст
                     </button>
 
                     {order.id && confirmDeleteId === order.id ? (
