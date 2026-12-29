@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Search, Truck, Trash2, Check, Package, Table2, Printer, Send, MessageCircle } from 'lucide-react';
+import { Copy, Search, Truck, Trash2, Check, Package, Table2, Printer, Send, MessageCircle, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { db, doc, updateDoc, deleteDoc } from '../../firebase';
@@ -7,6 +7,7 @@ import { ORDER_STATUS_LABELS, type Order, type OrderStatus } from '../../types';
 import { useCurrency } from '../../context/SettingsContext';
 import { formatOrderForClipboard } from '../../services/telegram';
 import { OrderSizeMatrix } from '../../components/OrderSizeMatrix';
+import { OrderEditMatrix } from '../../components/OrderEditMatrix';
 import { openWarehousePickingSheet } from '../../lib/printTemplates';
 
 const STATUS_STYLE: Record<OrderStatus, string> = {
@@ -26,6 +27,7 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
   const [showCombinedMatrix, setShowCombinedMatrix] = useState(false);
   const [ttnDrafts, setTtnDrafts] = useState<Record<string, string>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -220,6 +222,11 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                           Коментар: {order.customer.comment}
                         </p>
                       )}
+                      {order.adminNote && (
+                        <p className="text-xs text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg inline-block mt-1 ml-1">
+                          Примітка: {order.adminNote}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -231,12 +238,19 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                   </div>
                 </div>
 
-                {/* Size Matrix Table */}
-                <OrderSizeMatrix
-                  items={order.items}
-                  title="Зведена таблиця по моделях"
-                  compact
-                />
+                {/* Size Matrix Table or Inline Editor */}
+                {editingOrderId === order.id ? (
+                  <OrderEditMatrix
+                    order={order}
+                    onClose={() => setEditingOrderId(null)}
+                  />
+                ) : (
+                  <OrderSizeMatrix
+                    items={order.items}
+                    title="Зведена таблиця по моделях"
+                    compact
+                  />
+                )}
 
                 {/* TTN & Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100">
@@ -261,6 +275,22 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingOrderId((prev) => (prev === order.id ? null : order.id || null))
+                      }
+                      className={cn(
+                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors',
+                        editingOrderId === order.id
+                          ? 'bg-amber-500 text-white'
+                          : 'bg-amber-50 hover:bg-amber-100 text-amber-900'
+                      )}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      {editingOrderId === order.id ? 'Закрити редактор' : 'Редагувати'}
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => openWarehousePickingSheet(order, formatUAH)}
