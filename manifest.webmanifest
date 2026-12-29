@@ -1,0 +1,10 @@
+{
+  "name": "BRAXTON.OPT — Оптовий шоурум взуття",
+  "short_name": "BRAXTON.OPT",
+  "description": "Закритий оптовий каталог та замовлення взуття BRAXTON.OPT",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#111111",
+  "lang": "uk"
+}
