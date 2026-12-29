@@ -25,6 +25,8 @@ import {
   Timestamp,
   handleFirestoreError,
   OperationType,
+  isValidPhone,
+  formatUaPhoneInput,
 } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -133,6 +135,10 @@ export const Cart = ({
     }
     if (belowMinPairs) {
       toast.error(`Мінімальне замовлення — ${minPairs} пар`);
+      return;
+    }
+    if (!isValidPhone(formData.phone)) {
+      toast.error('Введіть коректний український номер телефону, напр. +380 (67) 123-45-67');
       return;
     }
 
@@ -494,9 +500,13 @@ export const Cart = ({
                   <input
                     required
                     type="tel"
+                    inputMode="tel"
+                    maxLength={19}
                     value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="+380..."
+                    onChange={(e) =>
+                      setFormData({ ...formData, phone: formatUaPhoneInput(e.target.value) })
+                    }
+                    placeholder="+380 (67) 123-45-67"
                     className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none transition-all"
                   />
                 </div>

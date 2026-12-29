@@ -46,24 +46,53 @@ export const googleProvider = new GoogleAuthProvider();
 export const PRIMARY_ADMIN_EMAIL = 'thecupoftea1000@gmail.com';
 const PHONE_EMAIL_DOMAIN = 'braxton-opt.local';
 
+const UA_MOBILE_REGEX = /^380(39|50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/;
+
 /**
- * Normalizes Ukrainian/international phone numbers to digits only (e.g. "380671234567").
+ * Normalizes Ukrainian phone numbers to 12 digits (e.g. "380671234567").
  */
 export function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (digits.length === 10 && digits.startsWith('0')) {
     return `38${digits}`;
   }
-  if (digits.length === 9) {
+  if (digits.length === 9 && !digits.startsWith('0')) {
     return `380${digits}`;
   }
   return digits;
 }
 
+/**
+ * Live input mask for Ukrainian phone numbers: +380 (XX) XXX-XX-XX (max 12 digits).
+ */
+export function formatUaPhoneInput(raw: string): string {
+  let digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('380')) {
+    digits = digits.slice(0, 12);
+  } else if (digits.startsWith('80')) {
+    digits = `3${digits}`.slice(0, 12);
+  } else if (digits.startsWith('0')) {
+    digits = `38${digits}`.slice(0, 12);
+  } else if (digits.startsWith('38')) {
+    digits = digits.slice(0, 12);
+  } else {
+    digits = `380${digits}`.slice(0, 12);
+  }
+
+  const local = digits.slice(3); // up to 9 digits after 380
+  if (digits.length <= 3) return `+${digits}`;
+  if (local.length <= 2) return `+380 (${local}`;
+  if (local.length <= 5) return `+380 (${local.slice(0, 2)}) ${local.slice(2)}`;
+  if (local.length <= 7)
+    return `+380 (${local.slice(0, 2)}) ${local.slice(2, 5)}-${local.slice(5)}`;
+  return `+380 (${local.slice(0, 2)}) ${local.slice(2, 5)}-${local.slice(5, 7)}-${local.slice(7, 9)}`;
+}
+
 export function formatPhoneDisplay(raw: string): string {
   const digits = normalizePhone(raw);
   if (digits.length === 12 && digits.startsWith('380')) {
-    return `+38 (${digits.slice(2, 5)}) ${digits.slice(5, 8)}-${digits.slice(8, 10)}-${digits.slice(10, 12)}`;
+    return `+380 (${digits.slice(3, 5)}) ${digits.slice(5, 8)}-${digits.slice(8, 10)}-${digits.slice(10, 12)}`;
   }
   return digits ? `+${digits}` : raw;
 }
@@ -75,7 +104,11 @@ export function phoneToAuthEmail(rawPhone: string): string {
 
 export function isValidPhone(rawPhone: string): boolean {
   const digits = normalizePhone(rawPhone);
-  return digits.length >= 10 && digits.length <= 15;
+  if (!UA_MOBILE_REGEX.test(digits)) return false;
+  const subscriber = digits.slice(5); // last 7 digits
+  if (/^(\d)\1{6}$/.test(subscriber)) return false; // reject 0000000, 1111111, etc.
+  if (subscriber === '1234567' || subscriber === '7654321') return false;
+  return true;
 }
 
 // Secondary Firebase app used solely by admins to create client accounts without signing out

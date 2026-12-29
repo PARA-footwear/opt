@@ -30,6 +30,7 @@ import {
   Timestamp,
   normalizePhone,
   isValidPhone,
+  formatUaPhoneInput,
   signInWithEmailOrPhone,
   registerWithEmailAndPassword,
   resetPasswordByEmail,
@@ -192,7 +193,7 @@ export const AccessModal = () => {
       return;
     }
     if (!isValidPhone(regPhone)) {
-      setFormError('Введіть коректний номер телефону (наприклад, +380671234567)');
+      setFormError('Введіть коректний український номер телефону, напр. +380 (67) 123-45-67');
       return;
     }
     if (regPassword.length < 6) {
@@ -680,9 +681,11 @@ export const AccessModal = () => {
                           <input
                             required
                             type="tel"
+                            inputMode="tel"
+                            maxLength={19}
                             value={regPhone}
-                            onChange={(e) => setRegPhone(e.target.value)}
-                            placeholder="+380..."
+                            onChange={(e) => setRegPhone(formatUaPhoneInput(e.target.value))}
+                            placeholder="+380 (67) 123-45-67"
                             className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
                           />
                         </div>

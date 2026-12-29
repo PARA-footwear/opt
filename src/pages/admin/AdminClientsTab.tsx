@@ -33,6 +33,7 @@ import {
   PRIMARY_ADMIN_EMAIL,
   createClientAccountAsAdmin,
   resetPasswordByEmail,
+  formatUaPhoneInput,
 } from '../../firebase';
 import {
   ACCESS_STATUS_LABELS,
@@ -289,9 +290,11 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
             <input
               required
               type="tel"
+              inputMode="tel"
+              maxLength={19}
               value={newPhone}
-              onChange={(e) => setNewPhone(e.target.value)}
-              placeholder="Телефон (+380...) *"
+              onChange={(e) => setNewPhone(formatUaPhoneInput(e.target.value))}
+              placeholder="+380 (67) 123-45-67 *"
               className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
             />
             <input
