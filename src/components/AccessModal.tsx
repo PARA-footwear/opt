@@ -68,6 +68,7 @@ export const AccessModal = () => {
 
   const [tab, setTab] = useState<AuthModalTab>(accessModalTab);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Login form
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -89,6 +90,7 @@ export const AccessModal = () => {
     setTab(accessModalTab);
     setForgotMode(false);
     setResetSent(false);
+    setFormError(null);
   }, [accessModalTab, accessModalOpen]);
 
   useEffect(() => {
@@ -113,13 +115,14 @@ export const AccessModal = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const cleanId = loginIdentifier.trim();
     if (!cleanId) {
-      toast.error('Введіть Email або номер телефону');
+      setFormError('Введіть Email або номер телефону');
       return;
     }
     if (!cleanId.includes('@') && !isValidPhone(cleanId)) {
-      toast.error('Введіть коректний Email або номер телефону');
+      setFormError('Введіть коректний Email або номер телефону');
       return;
     }
     setSubmitting(true);
@@ -134,11 +137,13 @@ export const AccessModal = () => {
         err.code === 'auth/user-not-found' ||
         err.code === 'auth/invalid-email'
       ) {
-        toast.error('Невірний Email/телефон або пароль');
+        setFormError('Невірний Email/телефон або пароль');
+      } else if (err.code === 'auth/too-many-requests') {
+        setFormError('Забагато невдалих спроб. Зачекайте кілька хвилин або скиньте пароль.');
       } else if (err.code === 'auth/operation-not-allowed') {
-        toast.error('Вхід за паролем ще не увімкнено в Firebase Console');
+        setFormError('Вхід за паролем ще не увімкнено в Firebase Console');
       } else {
-        toast.error('Помилка входу. Спробуйте ще раз.');
+        setFormError(`Помилка входу (${err.code || 'unknown'}). Спробуйте ще раз.`);
       }
     } finally {
       setSubmitting(false);
@@ -147,24 +152,27 @@ export const AccessModal = () => {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const email = resetEmail.trim().toLowerCase();
     if (!email || !email.includes('@')) {
-      toast.error('Введіть коректний Email');
+      setFormError('Введіть коректний Email');
       return;
     }
     setSubmitting(true);
     try {
       await resetPasswordByEmail(email);
       setResetSent(true);
-      toast.success('Посилання для скидання пароля надіслано на пошту');
+      toast.success('Запит на скидання пароля надіслано');
     } catch (err: any) {
       console.error('Reset password error:', err);
       if (err.code === 'auth/user-not-found') {
-        toast.error('Акаунт з таким Email не знайдено');
+        setFormError('Акаунт з таким Email не знайдено');
       } else if (err.code === 'auth/invalid-email') {
-        toast.error('Некоректний формат Email');
+        setFormError('Некоректний формат Email');
+      } else if (err.code === 'auth/too-many-requests') {
+        setFormError('Забагато запитів. Спробуйте через кілька хвилин.');
       } else {
-        toast.error('Не вдалося надіслати лист. Спробуйте ще раз.');
+        setFormError(`Не вдалося надіслати лист (${err.code || err.message || 'error'}).`);
       }
     } finally {
       setSubmitting(false);
@@ -173,21 +181,22 @@ export const AccessModal = () => {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!regName.trim()) {
-      toast.error("Введіть ваше ім'я");
+      setFormError("Введіть ваше ім'я");
       return;
     }
     const cleanEmail = regEmail.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      toast.error('Введіть коректний Email (потрібен для входу та відновлення пароля)');
+      setFormError('Введіть коректний Email (потрібен для входу та відновлення пароля)');
       return;
     }
     if (!isValidPhone(regPhone)) {
-      toast.error('Введіть коректний номер телефону (наприклад, +380671234567)');
+      setFormError('Введіть коректний номер телефону (наприклад, +380671234567)');
       return;
     }
     if (regPassword.length < 6) {
-      toast.error('Пароль має містити щонайменше 6 символів');
+      setFormError('Пароль має містити щонайменше 6 символів');
       return;
     }
 
@@ -198,7 +207,7 @@ export const AccessModal = () => {
       if (trimmedInvite) {
         validInvite = await validateInviteCode(trimmedInvite);
         if (!validInvite) {
-          toast.error('Інвайт-код недійсний або термін його дії вичерпано');
+          setFormError('Інвайт-код недійсний або термін його дії вичерпано');
           setSubmitting(false);
           return;
         }
@@ -265,15 +274,17 @@ export const AccessModal = () => {
     } catch (err: any) {
       console.error('Register error:', err);
       if (err.code === 'auth/email-already-in-use') {
-        toast.error('Цей Email вже зареєстрований. Спробуйте увійти або відновити пароль.');
+        setFormError('Цей Email вже зареєстрований. Увійдіть або натисніть «Забули пароль?».');
         setLoginIdentifier(cleanEmail);
         setTab('login');
       } else if (err.code === 'auth/invalid-email') {
-        toast.error('Некоректний формат Email');
+        setFormError('Некоректний формат Email');
+      } else if (err.code === 'auth/weak-password') {
+        setFormError('Занадто простий пароль — введіть мінімум 6 символів');
       } else if (err.code === 'auth/operation-not-allowed') {
-        toast.error('Реєстрацію за паролем ще не увімкнено в Firebase Console (Email/Password).');
+        setFormError('Реєстрацію за паролем ще не увімкнено в Firebase Console (Email/Password).');
       } else {
-        toast.error('Не вдалося надіслати заявку. Спробуйте ще раз.');
+        setFormError(`Не вдалося надіслати заявку (${err.code || err.message || 'error'}).`);
       }
     } finally {
       setSubmitting(false);
@@ -446,7 +457,11 @@ export const AccessModal = () => {
                 <div className="grid grid-cols-2 bg-gray-100 p-1 rounded-xl">
                   <button
                     type="button"
-                    onClick={() => setTab('register')}
+                    onClick={() => {
+                      setTab('register');
+                      setForgotMode(false);
+                      setFormError(null);
+                    }}
                     className={cn(
                       'py-2 rounded-lg text-xs font-bold transition-all',
                       tab !== 'login' ? 'bg-white text-black shadow-sm' : 'text-gray-500 hover:text-black'
@@ -456,7 +471,11 @@ export const AccessModal = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTab('login')}
+                    onClick={() => {
+                      setTab('login');
+                      setForgotMode(false);
+                      setFormError(null);
+                    }}
                     className={cn(
                       'py-2 rounded-lg text-xs font-bold transition-all',
                       tab === 'login' ? 'bg-white text-black shadow-sm' : 'text-gray-500 hover:text-black'
@@ -466,16 +485,27 @@ export const AccessModal = () => {
                   </button>
                 </div>
 
+                {formError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-start gap-2">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
                 {tab === 'login' ? (
                   forgotMode ? (
                     <div className="space-y-4">
                       {resetSent ? (
                         <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center space-y-2">
                           <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                          <p className="font-bold text-sm text-emerald-950">Лист надіслано!</p>
+                          <p className="font-bold text-sm text-emerald-950">Запит надіслано!</p>
                           <p className="text-xs text-emerald-800 leading-relaxed">
-                            Перевірте пошту <strong>{resetEmail}</strong> (та папку «Спам») і
-                            перейдіть за посиланням, щоб задати новий пароль.
+                            Якщо акаунт із поштою <strong>{resetEmail}</strong> зареєстровано,
+                            лист уже в дорозі. Обов'язково перевірте папку <strong>«Спам»</strong>{' '}
+                            (відправник <code>noreply@...firebaseapp.com</code>).
+                          </p>
+                          <p className="text-[11px] text-emerald-700/80">
+                            Якщо ви реєструвалися раніше лише за телефоном без Email — напишіть менеджеру.
                           </p>
                         </div>
                       ) : (

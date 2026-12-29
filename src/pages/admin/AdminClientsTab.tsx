@@ -12,6 +12,7 @@ import {
   Phone,
   Store,
   MapPin,
+  KeyRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -29,6 +30,7 @@ import {
   Timestamp,
   PRIMARY_ADMIN_EMAIL,
   createClientAccountAsAdmin,
+  resetPasswordByEmail,
 } from '../../firebase';
 import {
   ACCESS_STATUS_LABELS,
@@ -96,6 +98,15 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
     if (filter === 'all') return sorted;
     return sorted.filter((u) => u.accessStatus === filter);
   }, [users, filter]);
+
+  const handleSendPasswordReset = async (email: string) => {
+    try {
+      await resetPasswordByEmail(email);
+      toast.success(`Лист для скидання пароля надіслано на ${email} (перевірте також «Спам»)`);
+    } catch (err: any) {
+      toast.error(`Помилка надсилання: ${err.code || err.message}`);
+    }
+  };
 
   const setVipDiscount = async (uid: string, discountPerPair: number) => {
     try {
@@ -479,6 +490,18 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                       className="px-3 py-2 bg-gray-100 hover:bg-red-50 text-gray-500 hover:text-red-600 rounded-xl text-xs font-bold transition-colors"
                     >
                       Відхилити
+                    </button>
+                  )}
+
+                  {u.email && !u.email.endsWith('@braxton-opt.local') && (
+                    <button
+                      type="button"
+                      onClick={() => handleSendPasswordReset(u.email)}
+                      className="inline-flex items-center gap-1 px-2.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-colors"
+                      title={`Надіслати посилання для скидання пароля на ${u.email}`}
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      Скинути пароль
                     </button>
                   )}
 
