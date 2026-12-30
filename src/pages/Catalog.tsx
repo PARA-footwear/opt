@@ -346,7 +346,7 @@ export const Catalog = ({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-5 md:py-8 space-y-6">
+    <div className="max-w-[1560px] mx-auto px-2.5 sm:px-4 py-4 md:py-6 space-y-5">
       {/* Guest / Pending Editorial B2B Showroom Hero */}
       {!canViewPrices ? (
         <div className="relative overflow-hidden rounded-[2rem] bg-zinc-950 text-white p-6 sm:p-8 md:p-10 shadow-2xl shadow-zinc-950/15">
@@ -712,7 +712,7 @@ export const Catalog = ({
           onOpenProduct={handleOpenProduct}
         />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
           {filteredProducts.map((product) => (
             <ProductCard
               key={product.id}

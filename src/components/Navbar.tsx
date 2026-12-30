@@ -49,7 +49,7 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
 
   return (
     <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-gray-200/70">
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-1.5 sm:gap-2">
+      <div className="max-w-[1560px] mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-1.5 sm:gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             to="/"
