@@ -29,6 +29,7 @@ import {
   Upload,
   Save,
   Copy,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -65,6 +66,7 @@ import {
 import { useCurrency } from '../../context/SettingsContext';
 import { compressImageToWebp } from '../../lib/imageUtils';
 import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
+import { ExcelBulkImportModal } from './ExcelBulkImportModal';
 
 interface SortableImageProps {
   key?: React.Key;
@@ -152,6 +154,7 @@ export const AdminProductsTab = () => {
   const [inlinePriceEditId, setInlinePriceEditId] = useState<string | null>(null);
   const [inlinePriceValue, setInlinePriceValue] = useState<string>('');
   const [bulkMode, setBulkMode] = useState(false);
+  const [excelImportOpen, setExcelImportOpen] = useState(false);
   const [bulkDrafts, setBulkDrafts] = useState<Record<string, BulkDraft>>({});
   const [savingBulk, setSavingBulk] = useState(false);
   const [newProduct, setNewProduct] = useState<Partial<Product>>(initialFormState);
@@ -178,6 +181,8 @@ export const AdminProductsTab = () => {
               category: data.category || '',
               inStock: data.inStock !== false,
               sizes: Array.isArray(data.sizes) ? data.sizes : [],
+              sizeChart:
+                data.sizeChart && typeof data.sizeChart === 'object' ? data.sizeChart : undefined,
               images: Array.isArray(data.images) ? data.images : [],
               description: data.description || '',
               badge: (data.badge as ProductBadge) || 'none',
@@ -1115,14 +1120,24 @@ export const AdminProductsTab = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
               <div className="flex flex-wrap items-center gap-2">
                 {!bulkMode ? (
-                  <button
-                    type="button"
-                    onClick={enterBulkMode}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
-                  >
-                    <Table2 className="w-3.5 h-3.5" />
-                    Масове редагування
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={enterBulkMode}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
+                    >
+                      <Table2 className="w-3.5 h-3.5" />
+                      Масове редагування
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExcelImportOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      Залив Excel + фото
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button
@@ -1396,6 +1411,13 @@ export const AdminProductsTab = () => {
           )}
         </div>
       </div>
+
+      {excelImportOpen && (
+        <ExcelBulkImportModal
+          existingProducts={products}
+          onClose={() => setExcelImportOpen(false)}
+        />
+      )}
     </div>
   );
 };

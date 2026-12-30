@@ -474,6 +474,7 @@ export const ProductModal = ({
                     {product.sizes.map((size) => {
                       const inCart = getInCartCount(size);
                       const current = individualQuantities[size] || 0;
+                      const cmLabel = product.sizeChart?.[size];
                       return (
                         <div
                           key={size}
@@ -481,11 +482,16 @@ export const ProductModal = ({
                         >
                           <div className="flex flex-col min-w-0 flex-1">
                             <div className="flex items-center flex-wrap gap-2">
-                              <span className="text-sm md:text-base font-bold text-gray-900">
+                              <span className="text-sm md:text-base font-bold text-gray-900 tabular-nums">
                                 {size}
                               </span>
+                              {cmLabel && (
+                                <span className="text-xs font-medium text-zinc-500 tabular-nums">
+                                  ({cmLabel})
+                                </span>
+                              )}
                               {inCart > 0 && (
-                                <span className="text-[10px] bg-black text-white px-2 py-0.5 rounded-full font-bold">
+                                <span className="text-[10px] bg-black text-white px-2 py-0.5 rounded-full font-bold tabular-nums">
                                   у кошику: {inCart}
                                 </span>
                               )}
@@ -554,14 +560,22 @@ export const ProductModal = ({
                     Доступні розміри
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    {product.sizes.map((size) => (
-                      <span
-                        key={size}
-                        className="px-3.5 py-2 rounded-xl bg-gray-100 text-gray-900 font-bold text-sm"
-                      >
-                        {size}
-                      </span>
-                    ))}
+                    {product.sizes.map((size) => {
+                      const cmLabel = product.sizeChart?.[size];
+                      return (
+                        <span
+                          key={size}
+                          className="px-3.5 py-2 rounded-xl bg-gray-100 text-gray-900 font-bold text-sm tabular-nums"
+                        >
+                          {size}
+                          {cmLabel && (
+                            <span className="text-xs font-medium text-zinc-500 ml-1">
+                              ({cmLabel})
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
 

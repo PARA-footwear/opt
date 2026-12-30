@@ -12,6 +12,7 @@ export interface Product {
   legacyPrice?: number; // Detected if old doc still stores price publicly on products/{id}
   inStock: boolean;
   sizes: string[];
+  sizeChart?: Record<string, string>; // e.g. { "40": "26,5 см", "41": "27 см" }
   images: string[];
   description?: string;
   badge?: ProductBadge;
