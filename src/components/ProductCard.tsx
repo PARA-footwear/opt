@@ -32,18 +32,18 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
       layout
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group cursor-pointer bg-white rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 border border-gray-200/70 hover:border-zinc-900/20 hover:shadow-xl hover:shadow-zinc-900/5 transition-all duration-300 flex flex-col"
+      className="group cursor-pointer bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/70 hover:border-zinc-900/20 hover:shadow-xl hover:shadow-zinc-900/5 transition-all duration-300 flex flex-col"
       onClick={() => onOpen(product)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="aspect-square overflow-hidden rounded-xl sm:rounded-2xl bg-[#f4f4f5] relative flex items-center justify-center">
+      <div className="w-full aspect-square overflow-hidden bg-[#f4f4f5] relative">
         {activeImg && (
           <img
             src={activeImg}
             alt={product.name}
             loading="lazy"
-            className="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform duration-500 p-1"
+            className="block w-full h-full object-cover object-center rounded-none border-0 group-hover:scale-105 transition-transform duration-500"
             referrerPolicy="no-referrer"
           />
         )}
@@ -52,7 +52,7 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
         {badge && product.inStock && (
           <span
             className={cn(
-              'absolute top-2 left-2 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm',
+              'absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm',
               badge.className
             )}
           >
@@ -86,7 +86,7 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
         )}
       </div>
 
-      <div className="mt-3 px-1 pb-1 space-y-1.5 flex-1 flex flex-col justify-between">
+      <div className="p-3 sm:p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
         <div>
           <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">
             {product.category}
