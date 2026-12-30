@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -38,7 +38,6 @@ export const ProductModal = ({
 }) => {
   const { formatUAH, getTelegramUrl, getViberUrl } = useSettings();
   const { user, isAdmin, canViewPrices, vipDiscount, openAccessModal } = useAuth();
-  const navigate = useNavigate();
 
   const [individualQuantities, setIndividualQuantities] = useState<Record<string, number>>(
     product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {})
@@ -274,18 +273,19 @@ export const ProductModal = ({
       >
         <div className="absolute top-4 right-4 flex items-center gap-1.5 z-10">
           {isAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                navigate(`/admin?edit=${encodeURIComponent(product.id)}`);
+            <Link
+              to={`/admin?edit=${encodeURIComponent(product.id)}`}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  onClose();
+                }
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 bg-zinc-900 hover:bg-black text-white rounded-full text-xs font-bold shadow-sm transition-colors"
-              title="Редагувати модель в адмін-панелі"
+              title="Редагувати модель в адмін-панелі (коліщатко — нова вкладка)"
             >
               <Pencil className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Редагувати</span>
-            </button>
+            </Link>
           )}
           <button
             onClick={handleShare}
