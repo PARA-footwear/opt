@@ -204,6 +204,19 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     );
   };
 
+  // Filter rows by saved product data so rows never vanish mid-typing
+  const hasSavedMissingPrice = (p: Product) => !p.price || Number(p.price) <= 0;
+
+  const hasSavedMissingAny = (p: Product) =>
+    !p.price ||
+    Number(p.price) <= 0 ||
+    !p.season ||
+    !p.material ||
+    !p.color ||
+    !p.lining ||
+    !p.sizes?.length ||
+    p.images.length === 0;
+
   const missingPriceCount = useMemo(
     () => filteredProducts.filter((p) => hasMissingPrice(p)).length,
     [filteredProducts, drafts]
@@ -215,10 +228,12 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   );
 
   const visibleProducts = useMemo(() => {
-    if (quickFilter === 'missing_price') return filteredProducts.filter((p) => hasMissingPrice(p));
-    if (quickFilter === 'missing_any') return filteredProducts.filter((p) => hasMissingAny(p));
+    if (quickFilter === 'missing_price')
+      return filteredProducts.filter((p) => hasSavedMissingPrice(p));
+    if (quickFilter === 'missing_any')
+      return filteredProducts.filter((p) => hasSavedMissingAny(p));
     return filteredProducts;
-  }, [filteredProducts, quickFilter, drafts]);
+  }, [filteredProducts, quickFilter]);
 
   const updateRow = (id: string, p: Product, patch: Partial<BulkDraft>) => {
     setDrafts((prev) => ({
