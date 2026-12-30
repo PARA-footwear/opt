@@ -1078,58 +1078,61 @@ export const AdminProductsTab = () => {
                 processFiles(imageFiles);
               }
             }}
-            className="bg-white p-5 border border-gray-100 rounded-3xl space-y-4 sticky top-20 max-h-[85vh] overflow-y-auto shadow-sm"
+            className="bg-white p-3.5 border border-gray-200/80 rounded-2xl space-y-2.5 sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto shadow-sm"
           >
             <div className="flex justify-between items-center">
-              <h2 className="text-lg font-bold">
+              <h2 className="text-sm font-extrabold text-gray-900">
                 {editingId ? 'Редагувати товар' : 'Додати товар'}
               </h2>
               {editingId && (
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="text-[10px] text-gray-400 hover:text-black font-bold uppercase tracking-widest"
+                  className="text-[10px] text-gray-400 hover:text-black font-bold uppercase tracking-wider"
                 >
                   Скасувати
                 </button>
               )}
             </div>
 
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
-                  Назва
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={newProduct.name || ''}
-                  onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all text-sm"
-                />
+            <div className="space-y-2">
+              {/* Row 1: Name + Category */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
+                    Назва
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={newProduct.name || ''}
+                    onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 outline-none focus:border-black transition-all text-xs font-bold"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
+                    Категорія
+                  </label>
+                  <select
+                    value={newProduct.category || categories[0]}
+                    onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 outline-none focus:border-black transition-all bg-white text-xs font-medium"
+                  >
+                    {categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
-                  Категорія
-                </label>
-                <select
-                  value={newProduct.category || categories[0]}
-                  onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all bg-white text-sm"
-                >
-                  {categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex gap-3">
-                <div className="space-y-1.5 flex-1">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
-                    Оптова ціна ($)
+              {/* Row 2: Price + Stock + Badge */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
+                    Опт ($)
                   </label>
                   <input
                     required
@@ -1139,11 +1142,11 @@ export const AdminProductsTab = () => {
                     onChange={(e) =>
                       setNewProduct({ ...newProduct, price: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all text-sm"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 outline-none focus:border-black transition-all text-xs font-bold tabular-nums"
                   />
                 </div>
-                <div className="space-y-1.5 flex-1">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
                     Наявність
                   </label>
                   <select
@@ -1151,23 +1154,42 @@ export const AdminProductsTab = () => {
                     onChange={(e) =>
                       setNewProduct({ ...newProduct, inStock: e.target.value === 'true' })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all bg-white text-sm"
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 outline-none focus:border-black transition-all bg-white text-xs font-medium"
                   >
-                    <option value="true">В наявності</option>
+                    <option value="true">Є</option>
                     <option value="false">Немає</option>
+                  </select>
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
+                    Бейдж
+                  </label>
+                  <select
+                    value={newProduct.badge || 'none'}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, badge: e.target.value as ProductBadge })
+                    }
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                  >
+                    <option value="none">Без бейджа</option>
+                    <option value="new">Новинка</option>
+                    <option value="hit">Хіт</option>
+                    <option value="sale">Акція</option>
+                    <option value="low">Закінчується</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+              {/* Row 3: Specs 2x2 */}
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
                     Сезон
                   </label>
                   <select
                     value={newProduct.season || ''}
                     onChange={(e) => setNewProduct({ ...newProduct, season: e.target.value })}
-                    className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
                   >
                     <option value="">Не вказано</option>
                     {seasons.map((s) => (
@@ -1178,14 +1200,14 @@ export const AdminProductsTab = () => {
                   </select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
                     Матеріал
                   </label>
                   <select
                     value={newProduct.material || ''}
                     onChange={(e) => setNewProduct({ ...newProduct, material: e.target.value })}
-                    className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
                   >
                     <option value="">Не вказано</option>
                     {materials.map((m) => (
@@ -1196,14 +1218,14 @@ export const AdminProductsTab = () => {
                   </select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
                     Колір
                   </label>
                   <select
                     value={newProduct.color || ''}
                     onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })}
-                    className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
                   >
                     <option value="">Не вказано</option>
                     {colors.map((c) => (
@@ -1214,14 +1236,14 @@ export const AdminProductsTab = () => {
                   </select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
                     Підкладка
                   </label>
                   <select
                     value={newProduct.lining || ''}
                     onChange={(e) => setNewProduct({ ...newProduct, lining: e.target.value })}
-                    className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
                   >
                     <option value="">Не вказано</option>
                     {linings.map((l) => (
@@ -1233,27 +1255,30 @@ export const AdminProductsTab = () => {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+              {/* Row 4: Compact description */}
+              <div className="space-y-0.5">
+                <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
                   Опис (опціонально)
                 </label>
                 <textarea
+                  rows={1}
                   value={newProduct.description || ''}
                   onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all min-h-[72px] text-sm resize-none"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 outline-none focus:border-black transition-all min-h-[34px] text-xs resize-y"
                   placeholder="Матеріал, сезон, особливості..."
                 />
               </div>
 
-              <div className="space-y-2">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+              {/* Row 5: Last + Sizes (1 row of 8) + Compact cm */}
+              <div className="space-y-1.5">
+                <div className="space-y-0.5">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
                     Колодка (автозаповнення розмірів і см)
                   </label>
                   <select
                     value={newProduct.lastName || ''}
                     onChange={(e) => applyLastPresetToForm(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-bold"
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 focus:border-black outline-none bg-white text-xs font-bold"
                   >
                     <option value="">Вручну (без шаблону колодки)</option>
                     {shoeLasts.map((preset) => (
@@ -1265,9 +1290,9 @@ export const AdminProductsTab = () => {
                   </select>
                 </div>
 
-                <div className="flex justify-between items-center pt-1">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
-                    Розміри в наявності
+                <div className="flex justify-between items-center">
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
+                    Розміри
                   </label>
                   <div className="flex gap-2">
                     <button
@@ -1310,17 +1335,17 @@ export const AdminProductsTab = () => {
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-8 gap-1">
                   {AVAILABLE_SIZES.map((size) => (
                     <button
                       key={size}
                       type="button"
                       onClick={() => toggleSize(size)}
                       className={cn(
-                        'py-1.5 rounded-lg border text-xs font-medium transition-all',
+                        'py-1 rounded-md border text-[11px] font-bold tabular-nums transition-all',
                         newProduct.sizes?.includes(size)
                           ? 'border-black bg-black text-white'
-                          : 'border-gray-200 hover:border-gray-400'
+                          : 'border-gray-200 hover:border-gray-400 text-gray-700'
                       )}
                     >
                       {size}
@@ -1329,19 +1354,19 @@ export const AdminProductsTab = () => {
                 </div>
 
                 {(newProduct.sizes?.length || 0) > 0 && (
-                  <div className="pt-1.5 space-y-1.5">
-                    <span className="text-[10px] font-bold uppercase text-gray-400 tracking-widest block">
-                      Устілка в см (можна правити вручну)
+                  <div className="space-y-1">
+                    <span className="text-[9px] font-bold uppercase text-gray-400 tracking-wider block">
+                      Устілка в см
                     </span>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-3 gap-1">
                       {[...(newProduct.sizes || [])]
                         .sort((a, b) => Number(a) - Number(b))
                         .map((sz) => (
                           <div
                             key={sz}
-                            className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1"
+                            className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-md px-1.5 py-0.5"
                           >
-                            <span className="text-xs font-extrabold text-gray-800 w-6 tabular-nums">
+                            <span className="text-[11px] font-extrabold text-gray-800 shrink-0 tabular-nums">
                               {sz}
                             </span>
                             <input
@@ -1356,8 +1381,8 @@ export const AdminProductsTab = () => {
                                   },
                                 }))
                               }
-                              placeholder="26,5 см"
-                              className="w-full bg-transparent text-xs font-medium text-gray-800 outline-none tabular-nums"
+                              placeholder="26,5"
+                              className="w-full min-w-0 bg-transparent text-[11px] font-medium text-gray-800 outline-none tabular-nums"
                             />
                           </div>
                         ))}
@@ -1366,14 +1391,15 @@ export const AdminProductsTab = () => {
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              {/* Row 6: Photos */}
+              <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
-                    Фотографії
+                  <label className="text-[9px] font-bold uppercase text-gray-400 tracking-wider">
+                    Фотографії ({(newProduct.images || []).length})
                   </label>
                   <span className="text-[9px] text-gray-400">WebP авто • Ctrl+V</span>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-5 gap-1.5">
                   <DndContext
                     sensors={sensors}
                     collisionDetection={closestCenter}
@@ -1430,7 +1456,7 @@ export const AdminProductsTab = () => {
                     ) : (
                       <>
                         <ImageIcon className="w-4 h-4 text-gray-400" />
-                        <span className="text-[8px] text-gray-400 mt-1 font-bold uppercase">
+                        <span className="text-[8px] text-gray-400 mt-0.5 font-bold uppercase">
                           Додати
                         </span>
                       </>
@@ -1440,44 +1466,26 @@ export const AdminProductsTab = () => {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
-                Бейдж на картці
-              </label>
-              <select
-                value={newProduct.badge || 'none'}
-                onChange={(e) =>
-                  setNewProduct({ ...newProduct, badge: e.target.value as ProductBadge })
-                }
-                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-sm font-medium"
-              >
-                <option value="none">Без бейджа</option>
-                <option value="new">Новинка</option>
-                <option value="hit">Хіт продажів</option>
-                <option value="sale">Акція</option>
-                <option value="low">Закінчується</option>
-              </select>
-            </div>
+            {/* Action buttons */}
+            <div className="flex items-center gap-2 pt-1">
+              <button className="flex-1 bg-black text-white py-2.5 rounded-xl font-bold hover:bg-gray-800 transition-all text-xs">
+                {editingId ? 'Зберегти зміни' : 'Зберегти товар'}
+              </button>
 
-            <button className="w-full bg-black text-white py-3 rounded-xl font-bold hover:bg-gray-800 transition-all text-sm">
-              {editingId ? 'Зберегти зміни' : 'Зберегти товар'}
-            </button>
-
-            {editingId && (
-              <div className="pt-1">
-                {confirmDeleteId === editingId ? (
-                  <div className="flex items-center gap-2">
+              {editingId &&
+                (confirmDeleteId === editingId ? (
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => deleteProduct(editingId)}
-                      className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
+                      className="px-3 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
                     >
-                      Так, видалити модель
+                      Так
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
-                      className="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors"
+                      className="px-2.5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors"
                     >
                       Ні
                     </button>
@@ -1486,14 +1494,13 @@ export const AdminProductsTab = () => {
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(editingId)}
-                    className="w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
+                    className="p-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 transition-colors shrink-0"
+                    title="Видалити модель"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Видалити модель
+                    <Trash2 className="w-4 h-4" />
                   </button>
-                )}
-              </div>
-            )}
+                ))}
+            </div>
           </form>
         </div>
         )}
