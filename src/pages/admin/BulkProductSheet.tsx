@@ -113,6 +113,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     index: number;
   } | null>(null);
   const dragModeRef = useRef<'select' | 'deselect'>('select');
+  const dragStartYRef = useRef<number>(0);
   const priceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
@@ -472,6 +473,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   };
 
   const handleRowMouseDown = (idx: number, id: string, e: React.MouseEvent) => {
+    if (e.button !== 0) return;
     if (e.shiftKey) {
       e.preventDefault();
       handleRowSelectClick(idx, id, true);
@@ -480,6 +482,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     e.preventDefault();
     const willSelect = !selectedIds.has(id);
     dragModeRef.current = willSelect ? 'select' : 'deselect';
+    dragStartYRef.current = e.clientY;
     setIsDragSelecting(true);
     setLastClickedIdx(idx);
     setSelectedIds((prev) => {
@@ -490,8 +493,10 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     });
   };
 
-  const handleRowMouseEnter = (id: string) => {
-    if (!isDragSelecting) return;
+  const handleRowMouseEnter = (id: string, e: React.MouseEvent) => {
+    if (!isDragSelecting || e.buttons !== 1) return;
+    // Ignore spurious mouseenter caused by toolbar/layout shift while cursor hasn't moved
+    if (Math.abs(e.clientY - dragStartYRef.current) < 8) return;
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (dragModeRef.current === 'select') next.add(id);
@@ -642,9 +647,22 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       <div className="bg-[#f3f4f6] border-b border-gray-300 px-3 py-2 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-xs font-bold tabular-nums">
-              Виділено: {selectedIds.size} / {visibleProducts.length}
-            </span>
+            <div className="inline-flex items-center rounded-lg bg-zinc-900 text-white text-xs font-bold tabular-nums overflow-hidden">
+              <span className="px-2.5 py-1">
+                Виділено: {selectedIds.size} / {visibleProducts.length}
+              </span>
+              {selectedIds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set())}
+                  className="inline-flex items-center gap-0.5 px-2 py-1 bg-zinc-700 hover:bg-zinc-600 text-white transition-colors border-l border-zinc-600"
+                  title="Зняти виділення з усіх вибраних рядків"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Зняти</span>
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={toggleSelectAllFiltered}
@@ -656,21 +674,10 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                 </>
               ) : (
                 <>
-                  <CheckSquare className="w-3.5 h-3.5" /> Вибрати всі ({visibleProducts.length})
+                  <CheckSquare className="w-3.5 h-3.5" /> Всі ({visibleProducts.length})
                 </>
               )}
             </button>
-
-            {selectedIds.size > 0 && (
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-300 hover:bg-blue-100 text-xs font-bold text-blue-800 transition-colors"
-                title="Зняти виділення з усіх вибраних рядків"
-              >
-                <X className="w-3.5 h-3.5" /> Зняти виділення ({selectedIds.size})
-              </button>
-            )}
 
             <button
               type="button"
@@ -1252,7 +1259,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               return (
                 <tr
                   key={p.id}
-                  onMouseEnter={() => handleRowMouseEnter(p.id)}
+                  onMouseEnter={(e) => handleRowMouseEnter(p.id, e)}
                   className={cn(
                     'transition-colors',
                     isSelected ? 'bg-blue-50/90' : idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40'
