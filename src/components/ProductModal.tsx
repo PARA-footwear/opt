@@ -59,6 +59,7 @@ export const ProductModal = ({
 
   const effectivePrice = getEffectivePrice(product.price, vipDiscount);
   const hasPrice = canViewPrices && typeof effectivePrice === 'number' && effectivePrice > 0;
+  const canOrder = canViewPrices;
   const unitPrice = hasPrice ? effectivePrice! : 0;
 
   const nextImage = () => {
@@ -117,7 +118,7 @@ export const ProductModal = ({
   };
 
   const handleAdd = () => {
-    if (!hasPrice || !product.inStock) return;
+    if (!canOrder || !product.inStock) return;
     const sizesToAdd = Object.entries(individualQuantities).filter(([_, qty]) => (qty as number) > 0);
     if (sizesToAdd.length === 0) {
       toast.error('Оберіть хоча б одну пару');
@@ -545,7 +546,7 @@ export const ProductModal = ({
               )}
             </div>
 
-            {hasPrice ? (
+            {canOrder ? (
               <>
                 <div className="flex-1 space-y-4">
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
@@ -654,7 +655,9 @@ export const ProductModal = ({
                     {!product.inStock
                       ? 'Немає в наявності'
                       : totalPairsSelected > 0
-                      ? `Додати до кошика (${totalPairsSelected} ${pluralUk(totalPairsSelected, ['пара', 'пари', 'пар'])}) — $${formatUSD(totalIndividualPrice)}`
+                      ? hasPrice
+                        ? `Додати до кошика (${totalPairsSelected} ${pluralUk(totalPairsSelected, ['пара', 'пари', 'пар'])}) — $${formatUSD(totalIndividualPrice)}`
+                        : `Додати до кошика (${totalPairsSelected} ${pluralUk(totalPairsSelected, ['пара', 'пари', 'пар'])}) — ціна уточн.`
                       : 'Оберіть розміри'}
                   </button>
                   <button
@@ -665,33 +668,6 @@ export const ProductModal = ({
                   </button>
                 </div>
               </>
-            ) : canViewPrices ? (
-              <div className="flex-1 flex flex-col justify-between gap-6">
-                <div className="space-y-3">
-                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest block">
-                    Доступні розміри
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {sortedSizes.map((size) => (
-                      <span
-                        key={size}
-                        className="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold tabular-nums"
-                      >
-                        {size}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900">
-                  Оптова ціна на цю модель зараз уточнюється. Зверніться до менеджера або оберіть іншу модель.
-                </div>
-                <button
-                  onClick={onClose}
-                  className="w-full py-2.5 text-gray-500 hover:text-gray-700 text-xs md:text-sm font-semibold transition-all"
-                >
-                  Закрити
-                </button>
-              </div>
             ) : (
               /* Locked state for guests / pending users */
               <div className="flex-1 flex flex-col justify-between gap-6">

@@ -103,7 +103,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
       const row = quantities[p.id];
       if (!row || !p.inStock) continue;
       const effPrice = getEffectivePrice(p.price, vipDiscount);
-      if (typeof effPrice !== 'number' || effPrice <= 0) continue;
+      const unitPrice = typeof effPrice === 'number' && effPrice > 0 ? effPrice : 0;
 
       for (const [size, rawQty] of Object.entries(row) as [string, number][]) {
         const qty = Number(rawQty) || 0;
@@ -116,7 +116,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
             type: 'individual',
             size,
             quantity: qty,
-            price: effPrice,
+            price: unitPrice,
           });
           addedLines += 1;
         }
@@ -235,25 +235,12 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     {[...product.sizes].sort((a, b) => Number(a) - Number(b)).map((size) => {
                       const val = row[size] || 0;
                       const isActive = val > 0;
-                      const hasValidPrice = typeof effPrice === 'number' && effPrice > 0;
-
                       if (!canViewPrices) {
                         return (
                           <div
                             key={size}
                             onClick={() => openAccessModal('register')}
                             className="py-2 rounded-xl border border-gray-200 bg-gray-50 text-center text-xs font-bold text-gray-500"
-                          >
-                            {size}
-                          </div>
-                        );
-                      }
-
-                      if (!hasValidPrice) {
-                        return (
-                          <div
-                            key={size}
-                            className="py-2 rounded-xl border border-gray-200 bg-gray-50 text-center text-xs font-bold text-gray-400"
                           >
                             {size}
                           </div>
@@ -315,7 +302,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                   </div>
 
                   {/* Quick row footer */}
-                  {canViewPrices && typeof effPrice === 'number' && effPrice > 0 && (
+                  {canViewPrices && (
                     <div className="flex items-center justify-between pt-1">
                       <div className="flex items-center gap-2">
                         <button
@@ -339,7 +326,10 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                       {rowPairs > 0 && (
                         <div className="text-right tabular-nums">
                           <span className="text-xs font-black text-emerald-700">
-                            {rowPairs} {pluralUk(rowPairs, ['пара', 'пари', 'пар'])} • ${formatUSD(rowPairs * effPrice)}
+                            {rowPairs} {pluralUk(rowPairs, ['пара', 'пари', 'пар'])}
+                            {typeof effPrice === 'number' && effPrice > 0
+                              ? ` • $${formatUSD(rowPairs * effPrice)}`
+                              : ' • ціна уточн.'}
                           </span>
                         </div>
                       )}
@@ -455,7 +445,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     {AVAILABLE_SIZES.map((size) => {
                       const hasSize = product.sizes.includes(size);
                       const val = row[size] || 0;
-                      const canOrder = canViewPrices && typeof effPrice === 'number' && effPrice > 0;
+                      const canOrder = canViewPrices;
                       return (
                         <td key={size} className="py-2 px-1 text-center">
                           {hasSize && product.inStock ? (
@@ -483,7 +473,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     })}
 
                     <td className="py-2 px-2 text-center">
-                      {product.inStock && canViewPrices && typeof effPrice === 'number' && effPrice > 0 ? (
+                      {product.inStock && canViewPrices ? (
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"

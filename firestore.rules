@@ -84,7 +84,7 @@ service cloud.firestore {
     function isValidOrder(data) {
       return hasRequiredFields(['customer', 'items', 'total', 'createdAt', 'status']) &&
              data.customer is map && data.items is list &&
-             data.total is number && data.total > 0 &&
+             data.total is number && data.total >= 0 &&
              data.createdAt is timestamp &&
              data.status in ['pending', 'confirmed', 'shipped', 'completed', 'cancelled'];
     }

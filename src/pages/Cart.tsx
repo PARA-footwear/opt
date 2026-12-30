@@ -113,10 +113,8 @@ export const Cart = ({
             const livePrice = priceSnap.exists()
               ? (priceSnap.data() as { price?: number }).price
               : undefined;
-            if (typeof livePrice === 'number' && Number.isFinite(livePrice) && livePrice > 0) {
+            if (typeof livePrice === 'number' && Number.isFinite(livePrice) && livePrice >= 0) {
               priceUpdates[pid] = livePrice;
-            } else {
-              unavailable[pid] = unavailable[pid] || 'Ціна уточнюється';
             }
           })
         );
@@ -200,9 +198,8 @@ export const Cart = ({
   const total = Math.max(0, Number((subtotal - volumeInfo.totalSavings).toFixed(2)));
   const minPairs = settings.minOrderPairs || 0;
   const belowMinPairs = minPairs > 0 && totalQuantity < minPairs;
-  const hasUnavailableItems = items.some(
-    (item) => Boolean(unavailableProductIds[item.productId]) || !(item.price > 0)
-  );
+  const hasUnavailableItems = items.some((item) => Boolean(unavailableProductIds[item.productId]));
+  const hasUnpricedItems = items.some((item) => !(item.price > 0));
 
   const groupedItems = items.reduce((acc, item) => {
     if (!acc[item.productId]) {
@@ -227,7 +224,7 @@ export const Cart = ({
       return;
     }
     if (hasUnavailableItems) {
-      toast.error('Видаліть з кошика недоступні моделі або моделі без ціни');
+      toast.error('Видаліть з кошика недоступні моделі');
       return;
     }
     if (!isValidPhone(formData.phone)) {
@@ -369,9 +366,8 @@ export const Cart = ({
                 const totalPairs = group.items.reduce((sum, i) => sum + i.quantity, 0);
                 const isExpanded = !collapsedGroups[productId];
                 const summary = group.items.map((item) => `${item.size}(${item.quantity})`).join(', ');
-                const unavailableReason =
-                  unavailableProductIds[productId] ||
-                  (group.items.some((i) => !(i.price > 0)) ? 'Ціна уточнюється' : '');
+                const unavailableReason = unavailableProductIds[productId] || '';
+                const isUnpricedGroup = group.items.every((i) => !(i.price > 0));
 
                 return (
                   <div
@@ -419,12 +415,20 @@ export const Cart = ({
 
                       <div className="flex items-center gap-2 md:gap-4 shrink-0">
                         <div className="text-right tabular-nums">
-                          <div className="text-sm md:text-base font-black text-gray-900">
-                            ${formatUSD(groupTotal)}
-                          </div>
-                          <div className="text-[11px] text-zinc-500 font-medium">
-                            {formatUAH(groupTotal)}
-                          </div>
+                          {isUnpricedGroup ? (
+                            <span className="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-bold">
+                              Ціна уточн.
+                            </span>
+                          ) : (
+                            <>
+                              <div className="text-sm md:text-base font-black text-gray-900">
+                                ${formatUSD(groupTotal)}
+                              </div>
+                              <div className="text-[11px] text-zinc-500 font-medium">
+                                {formatUAH(groupTotal)}
+                              </div>
+                            </>
+                          )}
                         </div>
 
                         <button
@@ -755,7 +759,16 @@ export const Cart = ({
             {hasUnavailableItems && (
               <div className="mb-4 p-3 rounded-xl bg-red-500/20 border border-red-400/40 text-red-200 text-xs flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>У кошику є недоступні моделі або моделі без ціни. Видаліть їх для оформлення.</span>
+                <span>У кошику є недоступні моделі. Видаліть їх для оформлення.</span>
+              </div>
+            )}
+
+            {hasUnpricedItems && !hasUnavailableItems && (
+              <div className="mb-4 p-3 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Для частини моделей ціна уточнюється — ви можете оформити замовлення, менеджер підтвердить підсумкову суму.
+                </span>
               </div>
             )}
 
