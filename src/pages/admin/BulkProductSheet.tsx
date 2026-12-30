@@ -353,10 +353,52 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   }, [filteredProducts, quickFilter, sortBy]);
 
   const updateRow = (id: string, p: Product, patch: Partial<BulkDraft>) => {
-    setDrafts((prev) => ({
-      ...prev,
-      [id]: { ...(prev[id] || getDraft(p)), ...patch },
-    }));
+    const applyToMultiple =
+      selectedIds.size > 1 && selectedIds.has(id) && !('name' in patch);
+
+    if (!applyToMultiple) {
+      setDrafts((prev) => ({
+        ...prev,
+        [id]: { ...(prev[id] || getDraft(p)), ...patch },
+      }));
+      return;
+    }
+
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (const item of products) {
+        if (!selectedIds.has(item.id)) continue;
+        const cur = next[item.id] || getDraft(item);
+
+        if ('season' in patch && patch.season !== undefined) {
+          const nextSeason = patch.season;
+          if (cur.costPrice > 0 && !cur.manualPrice) {
+            const calc = computeWholesaleFromCost(cur.costPrice, nextSeason, markupConfig);
+            next[item.id] = { ...cur, season: nextSeason, price: calc.price };
+          } else {
+            next[item.id] = { ...cur, season: nextSeason };
+          }
+        } else if ('costPrice' in patch && patch.costPrice !== undefined) {
+          const nextCost = patch.costPrice;
+          if (nextCost > 0) {
+            const calc = computeWholesaleFromCost(nextCost, cur.season, markupConfig);
+            next[item.id] = { ...cur, costPrice: nextCost, price: calc.price, manualPrice: false };
+          } else {
+            next[item.id] = { ...cur, costPrice: 0, manualPrice: false };
+          }
+        } else if (patch.manualPrice === false && 'price' in patch) {
+          if (cur.costPrice > 0) {
+            const calc = computeWholesaleFromCost(cur.costPrice, cur.season, markupConfig);
+            next[item.id] = { ...cur, price: calc.price, manualPrice: false };
+          } else {
+            next[item.id] = { ...cur, manualPrice: false };
+          }
+        } else {
+          next[item.id] = { ...cur, ...patch };
+        }
+      }
+      return next;
+    });
   };
 
   const changedCount = useMemo(() => {
