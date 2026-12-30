@@ -55,6 +55,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
   const [filter, setFilter] = useState<'pending' | 'approved' | 'all'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmResetUid, setConfirmResetUid] = useState<string | null>(null);
+  const [confirmAdminUid, setConfirmAdminUid] = useState<string | null>(null);
   const [passwordModalUser, setPasswordModalUser] = useState<UserProfile | null>(null);
   const [generatedPassword, setGeneratedPassword] = useState('');
   const [settingPassword, setSettingPassword] = useState(false);
@@ -191,6 +192,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
         ...(nextRole === 'admin' ? { accessStatus: 'approved', accessExpiresAt: null } : {}),
       });
       toast.success(nextRole === 'admin' ? 'Призначено адміністратором' : 'Права адміна знято');
+      setConfirmAdminUid(null);
     } catch {
       toast.error('Помилка зміни ролі');
     }
@@ -573,13 +575,36 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                   )}
 
                   {u.email !== PRIMARY_ADMIN_EMAIL && (
-                    <button
-                      onClick={() => toggleAdminRole(u)}
-                      className="p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition-colors"
-                      title={u.role === 'admin' ? 'Зняти права адміна' : 'Зробити адміном'}
-                    >
-                      <Shield className="w-4 h-4" />
-                    </button>
+                    confirmAdminUid === u.uid ? (
+                      <div className="inline-flex items-center gap-1.5 bg-red-50 border border-red-300 px-2.5 py-1.5 rounded-xl">
+                        <span className="text-[11px] font-bold text-red-900">
+                          {u.role === 'admin' ? 'Зняти права адміна?' : 'Зробити адміном?'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleAdminRole(u)}
+                          className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold"
+                        >
+                          Так
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmAdminUid(null)}
+                          className="px-2 py-1 rounded-lg bg-white border border-gray-200 text-gray-600 hover:text-black text-[11px] font-bold"
+                        >
+                          Ні
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAdminUid(u.uid)}
+                        className="p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition-colors"
+                        title={u.role === 'admin' ? 'Зняти права адміна' : 'Зробити адміном'}
+                      >
+                        <Shield className="w-4 h-4" />
+                      </button>
+                    )
                   )}
                 </div>
               </div>
