@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -14,6 +15,7 @@ import {
   Clock,
   Ruler,
   ChevronDown,
+  Pencil,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -35,7 +37,8 @@ export const ProductModal = ({
   cartItems: CartItem[];
 }) => {
   const { formatUAH, getTelegramUrl, getViberUrl } = useSettings();
-  const { user, canViewPrices, vipDiscount, openAccessModal } = useAuth();
+  const { user, isAdmin, canViewPrices, vipDiscount, openAccessModal } = useAuth();
+  const navigate = useNavigate();
 
   const [individualQuantities, setIndividualQuantities] = useState<Record<string, number>>(
     product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {})
@@ -270,6 +273,20 @@ export const ProductModal = ({
         className="bg-white rounded-3xl w-full max-w-4xl overflow-hidden relative shadow-2xl overscroll-contain"
       >
         <div className="absolute top-4 right-4 flex items-center gap-1.5 z-10">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate(`/admin?edit=${encodeURIComponent(product.id)}`);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-zinc-900 hover:bg-black text-white rounded-full text-xs font-bold shadow-sm transition-colors"
+              title="Редагувати модель в адмін-панелі"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Редагувати</span>
+            </button>
+          )}
           <button
             onClick={handleShare}
             className="p-2 bg-white/90 hover:bg-gray-100 rounded-full shadow-sm transition-colors"

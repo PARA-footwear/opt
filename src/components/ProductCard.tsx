@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Lock } from 'lucide-react';
+import { Lock, Pencil } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { PRODUCT_BADGE_META, type Product } from '../types';
 import { useCurrency } from '../context/SettingsContext';
@@ -12,7 +13,8 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
   onOpen,
 }) => {
   const { formatUAH } = useCurrency();
-  const { canViewPrices, vipDiscount } = useAuth();
+  const { canViewPrices, isAdmin, vipDiscount } = useAuth();
+  const navigate = useNavigate();
   const [hovered, setHovered] = useState(false);
 
   const hasSecondImage = product.images.length > 1;
@@ -59,6 +61,21 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
           >
             {badge.label}
           </span>
+        )}
+
+        {/* Admin quick-edit button */}
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/admin?edit=${encodeURIComponent(product.id)}`);
+            }}
+            className="absolute top-2.5 right-2.5 z-10 p-2 rounded-full bg-zinc-900/85 hover:bg-black text-white shadow-md backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:scale-105"
+            title="Редагувати модель (Адмін)"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
         )}
 
         {/* Photo count indicator */}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Lock, ShieldAlert, LogOut } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { db, collection, onSnapshot, query, orderBy, signInWithGoogle, logout } from '../firebase';
@@ -15,10 +15,17 @@ type AdminTab = 'products' | 'orders' | 'clients' | 'analytics' | 'settings';
 
 export const Admin = () => {
   const { user, isAdmin, loading: authLoading } = useAuth();
+  const [searchParams] = useSearchParams();
   const [signingIn, setSigningIn] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>('products');
   const [orders, setOrders] = useState<Order[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
+
+  useEffect(() => {
+    if (searchParams.get('edit')) {
+      setActiveTab('products');
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!isAdmin) return;

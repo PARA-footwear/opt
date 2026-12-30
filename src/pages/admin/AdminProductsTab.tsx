@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   DndContext,
   closestCenter,
@@ -168,6 +169,7 @@ function isDraftChanged(p: Product, d: BulkDraft): boolean {
 
 export const AdminProductsTab = () => {
   const { formatUAH, categories, seasons, materials, colors, linings, shoeLasts } = useSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
   const [priceMap, setPriceMap] = useState<Record<string, number>>({});
   const [costMap, setCostMap] = useState<Record<string, { costPrice: number; manualPrice: boolean }>>({});
@@ -379,6 +381,19 @@ export const AdminProductsTab = () => {
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Deep-link from customer catalog (?edit=PRODUCT_ID) directly into edit form
+  useEffect(() => {
+    const editId = searchParams.get('edit');
+    if (!editId || products.length === 0) return;
+    const target = products.find((p) => p.id === editId);
+    if (!target) return;
+    setBulkMode(false);
+    startEdit(target);
+    const next = new URLSearchParams(searchParams);
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, products, setSearchParams]);
 
   const duplicateProduct = (product: Product) => {
     setEditingId(null);
@@ -1008,8 +1023,10 @@ export const AdminProductsTab = () => {
     try {
       await deleteDoc(doc(db, 'products', id));
       await deleteDoc(doc(db, 'product_prices', id)).catch(() => {});
+      await deleteDoc(doc(db, 'product_costs', id)).catch(() => {});
       toast.success('Товар видалено');
       setConfirmDeleteId(null);
+      if (editingId === id) resetForm();
     } catch {
       toast.error('Помилка при видаленні');
     }
@@ -1441,6 +1458,38 @@ export const AdminProductsTab = () => {
             <button className="w-full bg-black text-white py-3 rounded-xl font-bold hover:bg-gray-800 transition-all text-sm">
               {editingId ? 'Зберегти зміни' : 'Зберегти товар'}
             </button>
+
+            {editingId && (
+              <div className="pt-1">
+                {confirmDeleteId === editingId ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => deleteProduct(editingId)}
+                      className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
+                    >
+                      Так, видалити модель
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors"
+                    >
+                      Ні
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(editingId)}
+                    className="w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Видалити модель
+                  </button>
+                )}
+              </div>
+            )}
           </form>
         </div>
         )}
