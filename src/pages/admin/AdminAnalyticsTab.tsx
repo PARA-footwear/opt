@@ -1,8 +1,26 @@
-import React, { useMemo } from 'react';
-import { BarChart3, TrendingUp, Users, Package, Award, Megaphone } from 'lucide-react';
-import { AVAILABLE_SIZES, type Order, type UserProfile } from '../../types';
-import { useCurrency } from '../../context/SettingsContext';
-import { normalizePhone } from '../../firebase';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BarChart3,
+  TrendingUp,
+  Users,
+  Package,
+  Award,
+  Megaphone,
+  FileText,
+  Printer,
+  ChevronDown,
+  Save,
+  Lock,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/src/lib/utils';
+import { AVAILABLE_SIZES, ORDER_STATUS_LABELS, type Order, type UserProfile } from '../../types';
+import { useSettings } from '../../context/SettingsContext';
+import { db, doc, setDoc, normalizePhone } from '../../firebase';
+import {
+  openCommissionReportPrint,
+  type MonthlyCommissionRow,
+} from '../../lib/printTemplates';
 
 export const AdminAnalyticsTab = ({
   orders,
@@ -11,7 +29,102 @@ export const AdminAnalyticsTab = ({
   orders: Order[];
   users: UserProfile[];
 }) => {
-  const { formatUAH } = useCurrency();
+  const { settings, rate, formatUAH } = useSettings();
+  const [commissionScope, setCommissionScope] = useState<'active' | 'shipped_completed'>('active');
+  const [commissionDraft, setCommissionDraft] = useState<string>(
+    String(settings.commissionPerPair ?? 2)
+  );
+  const [savingCommission, setSavingCommission] = useState(false);
+  const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCommissionDraft(String(settings.commissionPerPair ?? 2));
+  }, [settings.commissionPerPair]);
+
+  const commissionPerPair = Math.max(0, Number(settings.commissionPerPair ?? 2));
+
+  const handleSaveCommissionRate = async () => {
+    const val = Math.max(0, Number(commissionDraft.replace(',', '.')));
+    if (isNaN(val)) {
+      toast.error('Введіть коректну суму комісії');
+      return;
+    }
+    setSavingCommission(true);
+    try {
+      await setDoc(doc(db, 'settings', 'store'), { commissionPerPair: val }, { merge: true });
+      toast.success(`Ставку комісії оновлено: $${val.toFixed(2)} / пара`);
+    } catch {
+      toast.error('Помилка збереження ставки');
+    } finally {
+      setSavingCommission(false);
+    }
+  };
+
+  // Monthly Commission Settlement Breakdown
+  const commissionReport = useMemo(() => {
+    const eligible = orders.filter((o) =>
+      commissionScope === 'active'
+        ? o.status !== 'cancelled'
+        : o.status === 'shipped' || o.status === 'completed'
+    );
+
+    const monthMap = new Map<
+      string,
+      MonthlyCommissionRow & { orders: { order: Order; pairs: number; commission: number }[] }
+    >();
+
+    for (const o of eligible) {
+      const dt = o.createdAt?.toDate ? o.createdAt.toDate() : new Date();
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const monthKey = `${yyyy}-${mm}`;
+      const rawLabel = dt.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+      const label = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
+
+      const pairs =
+        o.totalPairs || (o.items || []).reduce((acc, i) => acc + (Number(i.quantity) || 0), 0);
+      const rev = Number(o.total) || 0;
+      const comm = Number((pairs * commissionPerPair).toFixed(2));
+
+      const entry = monthMap.get(monthKey) || {
+        monthKey,
+        label,
+        ordersCount: 0,
+        pairs: 0,
+        revenue: 0,
+        commissionUsd: 0,
+        orders: [],
+      };
+      entry.ordersCount += 1;
+      entry.pairs += pairs;
+      entry.revenue = Number((entry.revenue + rev).toFixed(2));
+      entry.commissionUsd = Number((entry.commissionUsd + comm).toFixed(2));
+      entry.orders.push({ order: o, pairs, commission: comm });
+      monthMap.set(monthKey, entry);
+    }
+
+    const rows = Array.from(monthMap.values()).sort((a, b) =>
+      b.monthKey.localeCompare(a.monthKey)
+    );
+
+    const now = new Date();
+    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const currentMonth = rows.find((r) => r.monthKey === currentMonthKey) || null;
+
+    const totalOrders = rows.reduce((s, r) => s + r.ordersCount, 0);
+    const totalPairs = rows.reduce((s, r) => s + r.pairs, 0);
+    const totalRevenue = Number(rows.reduce((s, r) => s + r.revenue, 0).toFixed(2));
+    const totalCommission = Number(rows.reduce((s, r) => s + r.commissionUsd, 0).toFixed(2));
+
+    return {
+      rows,
+      currentMonth,
+      totalOrders,
+      totalPairs,
+      totalRevenue,
+      totalCommission,
+    };
+  }, [orders, commissionScope, commissionPerPair]);
 
   const stats = useMemo(() => {
     const validOrders = orders.filter((o) => o.status !== 'cancelled');
@@ -114,6 +227,302 @@ export const AdminAnalyticsTab = ({
 
   return (
     <div className="space-y-6">
+      {/* Official Commission Settlement Report (Admin Only) */}
+      <section className="bg-white border border-zinc-200 rounded-3xl overflow-hidden shadow-sm">
+        {/* Formal Header */}
+        <div className="bg-zinc-950 text-white px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+              <Lock className="w-3 h-3" />
+              <span>Конфіденційно • Тільки для адміністратора</span>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <FileText className="w-5 h-5 text-emerald-400 shrink-0" />
+              <h2 className="text-lg sm:text-xl font-black tracking-tight">
+                Звіт про нарахування комісії
+              </h2>
+            </div>
+            <p className="text-xs text-zinc-400">
+              Щомісячний розрахунок винагороди за реалізовані оптові пари BRAXTON.OPT
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Inline adjustable commission rate */}
+            <div className="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-xl px-3 py-1.5">
+              <span className="text-[11px] font-semibold text-zinc-300">Ставка:</span>
+              <span className="text-xs font-bold text-white">$</span>
+              <input
+                type="number"
+                step="0.5"
+                min={0}
+                value={commissionDraft}
+                onChange={(e) => setCommissionDraft(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSaveCommissionRate()}
+                className="w-12 bg-white/10 border border-white/20 rounded-lg px-1.5 py-0.5 text-center text-xs font-black text-white outline-none focus:border-emerald-400 tabular-nums"
+              />
+              <span className="text-[11px] text-zinc-300">/ пара</span>
+              {Number(commissionDraft) !== commissionPerPair && (
+                <button
+                  type="button"
+                  disabled={savingCommission}
+                  onClick={handleSaveCommissionRate}
+                  className="ml-1 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-[11px] font-black transition-colors disabled:opacity-50"
+                >
+                  <Save className="w-3 h-3" />
+                  Ок
+                </button>
+              )}
+            </div>
+
+            {/* Print / PDF Statement */}
+            <button
+              type="button"
+              onClick={() =>
+                openCommissionReportPrint({
+                  rows: commissionReport.rows,
+                  commissionPerPair,
+                  scopeLabel:
+                    commissionScope === 'active'
+                      ? 'Усі активні замовлення (без скасованих)'
+                      : 'Тільки відправлені та виконані замовлення',
+                  rate,
+                  formatUAH,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-bold transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Друк / PDF акт
+            </button>
+          </div>
+        </div>
+
+        {/* Summary KPI Strip + Scope Filter */}
+        <div className="p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex bg-zinc-100 p-1 rounded-xl text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setCommissionScope('active')}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg transition-colors',
+                  commissionScope === 'active'
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-500 hover:text-zinc-900'
+                )}
+              >
+                Всі активні (без скасованих)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCommissionScope('shipped_completed')}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg transition-colors',
+                  commissionScope === 'shipped_completed'
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-500 hover:text-zinc-900'
+                )}
+              >
+                Тільки відправлені та виконані
+              </button>
+            </div>
+
+            <div className="text-xs text-zinc-500 tabular-nums">
+              Курс перерахунку: <strong className="text-zinc-800">{rate.toFixed(2)} грн/$</strong>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="border border-emerald-200 bg-emerald-50/60 rounded-2xl p-4 tabular-nums">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                Поточний місяць до виплати
+              </div>
+              <div className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1">
+                $
+                {(commissionReport.currentMonth?.commissionUsd || 0).toLocaleString('uk-UA', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </div>
+              <div className="text-xs text-emerald-800/80 font-medium mt-1">
+                {commissionReport.currentMonth?.pairs || 0} пар × ${commissionPerPair.toFixed(2)} •{' '}
+                {formatUAH(commissionReport.currentMonth?.commissionUsd || 0)}
+              </div>
+            </div>
+
+            <div className="border border-zinc-200 bg-zinc-50 rounded-2xl p-4 tabular-nums">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                Разом за весь період
+              </div>
+              <div className="text-2xl sm:text-3xl font-black text-zinc-950 mt-1">
+                $
+                {commissionReport.totalCommission.toLocaleString('uk-UA', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </div>
+              <div className="text-xs text-zinc-500 font-medium mt-1">
+                {commissionReport.totalPairs} пар • {formatUAH(commissionReport.totalCommission)}
+              </div>
+            </div>
+
+            <div className="border border-zinc-200 bg-white rounded-2xl p-4 tabular-nums">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                Діюча ставка та обсяг
+              </div>
+              <div className="text-2xl sm:text-3xl font-black text-zinc-950 mt-1">
+                ${commissionPerPair.toFixed(2)}
+                <span className="text-sm font-semibold text-zinc-400"> / пара</span>
+              </div>
+              <div className="text-xs text-zinc-500 font-medium mt-1">
+                {commissionReport.totalOrders} замовлень • оборот $
+                {commissionReport.totalRevenue.toLocaleString('uk-UA')}
+              </div>
+            </div>
+          </div>
+
+          {/* Monthly Accounting Table */}
+          {commissionReport.rows.length === 0 ? (
+            <div className="py-10 text-center text-sm text-zinc-400 border border-dashed border-zinc-200 rounded-2xl">
+              Немає замовлень для розрахунку комісії за обраним фільтром
+            </div>
+          ) : (
+            <div className="border border-zinc-200 rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse tabular-nums">
+                  <thead>
+                    <tr className="bg-zinc-100 text-zinc-600 uppercase tracking-wider text-[10px] font-bold border-b border-zinc-200">
+                      <th className="py-3 px-4 text-left">Місяць</th>
+                      <th className="py-3 px-3 text-right">Замовлень</th>
+                      <th className="py-3 px-3 text-right">Пар</th>
+                      <th className="py-3 px-3 text-right">Оборот ($)</th>
+                      <th className="py-3 px-3 text-right">Ставка</th>
+                      <th className="py-3 px-4 text-right">Комісія ($)</th>
+                      <th className="py-3 px-4 text-right">Еквівалент (грн)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200">
+                    {commissionReport.rows.map((row) => {
+                      const isExpanded = expandedMonth === row.monthKey;
+                      return (
+                        <React.Fragment key={row.monthKey}>
+                          <tr
+                            onClick={() =>
+                              setExpandedMonth(isExpanded ? null : row.monthKey)
+                            }
+                            className="hover:bg-zinc-50 cursor-pointer transition-colors"
+                          >
+                            <td className="py-3 px-4 font-bold text-zinc-900 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1.5">
+                                <ChevronDown
+                                  className={cn(
+                                    'w-3.5 h-3.5 text-zinc-400 transition-transform',
+                                    isExpanded && 'rotate-180 text-zinc-900'
+                                  )}
+                                />
+                                {row.label}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right text-zinc-700 font-medium">
+                              {row.ordersCount}
+                            </td>
+                            <td className="py-3 px-3 text-right font-bold text-zinc-900">
+                              {row.pairs}
+                            </td>
+                            <td className="py-3 px-3 text-right text-zinc-600">
+                              ${row.revenue.toLocaleString('uk-UA')}
+                            </td>
+                            <td className="py-3 px-3 text-right text-zinc-500">
+                              ${commissionPerPair.toFixed(2)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-black text-emerald-700 text-sm">
+                              $
+                              {row.commissionUsd.toLocaleString('uk-UA', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                            <td className="py-3 px-4 text-right text-zinc-500 font-medium">
+                              {formatUAH(row.commissionUsd)}
+                            </td>
+                          </tr>
+
+                          {isExpanded && (
+                            <tr>
+                              <td colSpan={7} className="bg-zinc-50/80 px-4 py-3">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
+                                  Деталізація замовлень за {row.label}
+                                </div>
+                                <div className="divide-y divide-zinc-200/70 border border-zinc-200 rounded-xl bg-white overflow-hidden">
+                                  {row.orders.map(({ order, pairs, commission }) => {
+                                    const dtStr = order.createdAt?.toDate
+                                      ? order.createdAt.toDate().toLocaleDateString('uk-UA')
+                                      : '';
+                                    return (
+                                      <div
+                                        key={order.id}
+                                        className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                                      >
+                                        <div className="flex items-center gap-2.5">
+                                          <span className="font-bold text-zinc-900">
+                                            {order.orderNumber ? `#${order.orderNumber}` : 'Замовлення'}
+                                          </span>
+                                          <span className="text-zinc-400">{dtStr}</span>
+                                          <span className="text-zinc-700 font-medium">
+                                            {order.customer?.name}
+                                          </span>
+                                          <span className="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 text-[10px] font-bold">
+                                            {ORDER_STATUS_LABELS[order.status] || order.status}
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center gap-4">
+                                          <span className="text-zinc-500">{pairs} пар</span>
+                                          <span className="font-black text-emerald-700">
+                                            +${commission.toFixed(2)}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-zinc-900 text-white font-bold">
+                      <td className="py-3 px-4 uppercase tracking-wider text-[11px]">Разом</td>
+                      <td className="py-3 px-3 text-right">{commissionReport.totalOrders}</td>
+                      <td className="py-3 px-3 text-right">{commissionReport.totalPairs}</td>
+                      <td className="py-3 px-3 text-right">
+                        ${commissionReport.totalRevenue.toLocaleString('uk-UA')}
+                      </td>
+                      <td className="py-3 px-3 text-right text-zinc-400">
+                        ${commissionPerPair.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-black text-emerald-400 text-sm">
+                        $
+                        {commissionReport.totalCommission.toLocaleString('uk-UA', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="py-3 px-4 text-right text-zinc-300">
+                        {formatUAH(commissionReport.totalCommission)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-zinc-950 text-white rounded-3xl p-5 shadow-sm">

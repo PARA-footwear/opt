@@ -227,3 +227,167 @@ export function openWarehousePickingSheet(order: Order, formatUAH: (usd: number)
     w.document.close();
   }
 }
+
+export interface MonthlyCommissionRow {
+  monthKey: string;
+  label: string;
+  ordersCount: number;
+  pairs: number;
+  revenue: number;
+  commissionUsd: number;
+}
+
+export function openCommissionReportPrint(params: {
+  rows: MonthlyCommissionRow[];
+  commissionPerPair: number;
+  scopeLabel: string;
+  rate: number;
+  formatUAH: (usd: number) => string;
+}) {
+  const { rows, commissionPerPair, scopeLabel, rate, formatUAH } = params;
+  const dateStr = new Date().toLocaleDateString('uk-UA', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const totalOrders = rows.reduce((s, r) => s + r.ordersCount, 0);
+  const totalPairs = rows.reduce((s, r) => s + r.pairs, 0);
+  const totalRevenue = Number(rows.reduce((s, r) => s + r.revenue, 0).toFixed(2));
+  const totalCommission = Number(rows.reduce((s, r) => s + r.commissionUsd, 0).toFixed(2));
+
+  const bodyRows = rows
+    .map(
+      (r) => `
+      <tr>
+        <td class="left bold">${escapeHtml(r.label)}</td>
+        <td class="num">${r.ordersCount}</td>
+        <td class="num bold">${r.pairs}</td>
+        <td class="num">$${r.revenue.toLocaleString('uk-UA')}</td>
+        <td class="num">$${commissionPerPair.toFixed(2)}</td>
+        <td class="num bold accent">$${r.commissionUsd.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num muted">${escapeHtml(formatUAH(r.commissionUsd))}</td>
+      </tr>
+    `
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <title>Звіт про нарахування комісії — BRAXTON.OPT</title>
+  <style>
+    * { box-sizing: border-box; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 0; padding: 32px; color: #111827; background: #fff; }
+    .toolbar { margin-bottom: 20px; }
+    .btn { background: #111827; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 16px; margin-bottom: 24px; }
+    .brand { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: #6b7280; font-weight: 700; }
+    h1 { margin: 4px 0 6px; font-size: 22px; letter-spacing: -0.02em; }
+    .meta { font-size: 12px; color: #4b5563; line-height: 1.6; text-align: right; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+    .box { border: 1px solid #d1d5db; border-radius: 8px; padding: 14px 16px; background: #f9fafb; }
+    .box.dark { background: #111827; color: #fff; border-color: #111827; }
+    .box-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #6b7280; font-weight: 700; }
+    .box.dark .box-label { color: #9ca3af; }
+    .box-val { font-size: 22px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .box-sub { font-size: 11px; color: #6b7280; margin-top: 2px; }
+    .box.dark .box-sub { color: #d1d5db; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { border: 1px solid #d1d5db; padding: 10px 12px; font-size: 13px; }
+    th { background: #f3f4f6; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #374151; font-weight: 700; }
+    .left { text-align: left; }
+    .num { text-align: right; }
+    .bold { font-weight: 700; }
+    .muted { color: #6b7280; }
+    .accent { color: #065f46; }
+    tfoot td { background: #f3f4f6; font-weight: 800; border-top: 2px solid #111827; }
+    .signatures { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; font-size: 12px; color: #374151; }
+    .sig-line { margin-top: 28px; border-top: 1px solid #9ca3af; padding-top: 6px; display: flex; justify-content: space-between; }
+    @media print { .toolbar { display: none; } body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="btn" onclick="window.print()">Друкувати / Зберегти PDF</button>
+  </div>
+
+  <div class="header">
+    <div>
+      <div class="brand">BRAXTON.OPT • Фінансовий облік</div>
+      <h1>ЗВІТ ПРО НАРАХУВАННЯ КОМІСІЇ</h1>
+      <div style="font-size:12px;color:#4b5563;">Період: усі місяці • Включено: ${escapeHtml(scopeLabel)}</div>
+    </div>
+    <div class="meta">
+      <div><strong>Дата формування:</strong> ${dateStr}</div>
+      <div><strong>Ставка комісії:</strong> $${commissionPerPair.toFixed(2)} / пара</div>
+      <div><strong>Курс розрахунку:</strong> ${rate.toFixed(2)} грн / $</div>
+    </div>
+  </div>
+
+  <div class="summary">
+    <div class="box dark">
+      <div class="box-label">Разом до виплати</div>
+      <div class="box-val">$${totalCommission.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+      <div class="box-sub">${escapeHtml(formatUAH(totalCommission))}</div>
+    </div>
+    <div class="box">
+      <div class="box-label">Всього реалізовано пар</div>
+      <div class="box-val">${totalPairs}</div>
+      <div class="box-sub">у ${totalOrders} замовленнях</div>
+    </div>
+    <div class="box">
+      <div class="box-label">Загальний оборот</div>
+      <div class="box-val">$${totalRevenue.toLocaleString('uk-UA')}</div>
+      <div class="box-sub">Ставка: $${commissionPerPair.toFixed(2)} / пара</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="left">Місяць</th>
+        <th class="num">Замовлень</th>
+        <th class="num">Пар</th>
+        <th class="num">Оборот ($)</th>
+        <th class="num">Ставка</th>
+        <th class="num">До виплати ($)</th>
+        <th class="num">Еквівалент (грн)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${bodyRows}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td class="left">РАЗОМ</td>
+        <td class="num">${totalOrders}</td>
+        <td class="num">${totalPairs}</td>
+        <td class="num">$${totalRevenue.toLocaleString('uk-UA')}</td>
+        <td class="num">$${commissionPerPair.toFixed(2)}</td>
+        <td class="num accent">$${totalCommission.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num">${escapeHtml(formatUAH(totalCommission))}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="signatures">
+    <div>
+      <div>Звіт сформував (Адміністратор):</div>
+      <div class="sig-line"><span>Підпис</span><span>${dateStr}</span></div>
+    </div>
+    <div>
+      <div>Погоджено до виплати:</div>
+      <div class="sig-line"><span>Підпис</span><span>«____» __________ 202__ р.</span></div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const w = window.open('', '_blank');
+  if (w) {
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  }
+}

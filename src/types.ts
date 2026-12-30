@@ -113,6 +113,7 @@ export interface StoreSettings {
   metaPixelId: string;
   heroTitle: string;
   heroSubtitle: string;
+  commissionPerPair: number;
 }
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -128,6 +129,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   metaPixelId: '',
   heroTitle: 'Закритий оптовий шоурум взуття',
   heroSubtitle: 'Виготовлення під замовлення 1–2 тижні • Опт поштучно та ростовками • Власне виробництво',
+  commissionPerPair: 2,
 };
 
 export const CATEGORIES = [

@@ -24,6 +24,7 @@ export const AdminSettingsTab = () => {
         ...form,
         manualRate: Number(form.manualRate) || 42,
         minOrderPairs: Math.max(0, Number(form.minOrderPairs) || 0),
+        commissionPerPair: Math.max(0, Number(form.commissionPerPair) || 0),
         volumeDiscounts: [],
         metaPixelId: (form.metaPixelId || '').trim(),
       });
@@ -193,6 +194,32 @@ export const AdminSettingsTab = () => {
             placeholder="Виготовлення під замовлення 1–2 тижні • Опт поштучно та ростовками • Власне виробництво"
             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
           />
+        </div>
+      </div>
+
+      {/* Admin Commission Setting */}
+      <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-3">
+        <div>
+          <h3 className="font-bold text-base text-gray-900">
+            Комісія з кожної пари (тільки для адміністратора)
+          </h3>
+          <p className="text-xs text-gray-400 mt-0.5">
+            Використовується у фінансовому звіті виплат за місяцями (вкладка «Аналітика»). Клієнти цю суму ніде не бачать.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-bold text-gray-500">$</span>
+          <input
+            type="number"
+            step="0.5"
+            min={0}
+            value={form.commissionPerPair ?? 2}
+            onChange={(e) =>
+              setForm({ ...form, commissionPerPair: Math.max(0, Number(e.target.value) || 0) })
+            }
+            className="w-28 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold tabular-nums"
+          />
+          <span className="text-xs font-semibold text-gray-500">за 1 продану пару</span>
         </div>
       </div>
 
