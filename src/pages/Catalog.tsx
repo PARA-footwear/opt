@@ -14,7 +14,6 @@ import {
   Truck,
   ShieldCheck,
   Layers,
-  Sparkles,
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import {
@@ -222,14 +221,6 @@ export const Catalog = ({
   const tgUrl = getTelegramUrl('Добрий день! Хочу отримати оптовий доступ до каталогу BRAXTON.OPT.');
   const viberUrl = getViberUrl();
 
-  const sortedTiers = useMemo(
-    () =>
-      [...(settings.volumeDiscounts || [])]
-        .filter((t) => t.minPairs > 0 && t.discountPerPair > 0)
-        .sort((a, b) => a.minPairs - b.minPairs),
-    [settings.volumeDiscounts]
-  );
-
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -349,27 +340,6 @@ export const Catalog = ({
             <span className="text-zinc-300 font-semibold">
               Курс: <strong className="text-white">{rate.toFixed(2)} грн/$</strong>
             </span>
-            {sortedTiers.length > 0 && (
-              <>
-                <span className="text-zinc-500 hidden sm:inline">•</span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {sortedTiers.map((t, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-bold text-[11px]"
-                    >
-                      від {t.minPairs} пар: -${t.discountPerPair}/пара
-                    </span>
-                  ))}
-                </div>
-              </>
-            )}
-            {vipDiscount > 0 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-extrabold text-[11px]">
-                <Sparkles className="w-3 h-3" />
-                Ваша VIP-знижка: -${vipDiscount}/пара
-              </span>
-            )}
           </div>
 
           <button

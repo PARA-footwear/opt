@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Send, Plus, Trash2 } from 'lucide-react';
+import { Save, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { db, doc, setDoc } from '../../firebase';
 import { useSettings } from '../../context/SettingsContext';
-import type { StoreSettings, VolumeDiscountTier } from '../../types';
+import type { StoreSettings } from '../../types';
 import { notifyAccessRequest } from '../../services/telegram';
 
 export const AdminSettingsTab = () => {
@@ -20,18 +20,11 @@ export const AdminSettingsTab = () => {
     e.preventDefault();
     setSaving(true);
     try {
-      const cleanTiers = (form.volumeDiscounts || [])
-        .map((t) => ({
-          minPairs: Math.max(1, Number(t.minPairs) || 0),
-          discountPerPair: Math.max(0.5, Number(t.discountPerPair) || 0),
-        }))
-        .sort((a, b) => a.minPairs - b.minPairs);
-
       await setDoc(doc(db, 'settings', 'store'), {
         ...form,
         manualRate: Number(form.manualRate) || 42,
         minOrderPairs: Math.max(0, Number(form.minOrderPairs) || 0),
-        volumeDiscounts: cleanTiers,
+        volumeDiscounts: [],
         metaPixelId: (form.metaPixelId || '').trim(),
       });
       toast.success('Налаштування збережено');
@@ -41,22 +34,6 @@ export const AdminSettingsTab = () => {
     } finally {
       setSaving(false);
     }
-  };
-
-  const updateTier = (idx: number, patch: Partial<VolumeDiscountTier>) => {
-    const next = [...(form.volumeDiscounts || [])];
-    next[idx] = { ...next[idx], ...patch };
-    setForm({ ...form, volumeDiscounts: next });
-  };
-
-  const addTier = () => {
-    const next = [...(form.volumeDiscounts || []), { minPairs: 20, discountPerPair: 1 }];
-    setForm({ ...form, volumeDiscounts: next });
-  };
-
-  const removeTier = (idx: number) => {
-    const next = (form.volumeDiscounts || []).filter((_, i) => i !== idx);
-    setForm({ ...form, volumeDiscounts: next });
   };
 
   const handleTestTelegram = async () => {
@@ -127,60 +104,6 @@ export const AdminSettingsTab = () => {
             />
           </div>
         )}
-      </div>
-
-      {/* Volume Discounts */}
-      <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="font-bold text-base text-gray-900">Шкала знижок за обсяг у кошику</h3>
-            <p className="text-xs text-gray-400 mt-0.5">
-              Мотивує оптовика добирати пари до наступної знижки (автоматичний прогрес-бар у кошику)
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={addTier}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-800 shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" /> Додати рівень
-          </button>
-        </div>
-
-        <div className="space-y-2.5">
-          {(form.volumeDiscounts || []).map((tier, idx) => (
-            <div key={idx} className="flex items-center gap-2.5 bg-gray-50 p-3 rounded-2xl">
-              <span className="text-xs font-bold text-gray-500">Від</span>
-              <input
-                type="number"
-                min={1}
-                value={tier.minPairs}
-                onChange={(e) => updateTier(idx, { minPairs: Number(e.target.value) })}
-                className="w-20 px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-bold text-center outline-none focus:border-black"
-              />
-              <span className="text-xs font-bold text-gray-500">пар → знижка -$</span>
-              <input
-                type="number"
-                step="0.5"
-                min={0.5}
-                value={tier.discountPerPair}
-                onChange={(e) => updateTier(idx, { discountPerPair: Number(e.target.value) })}
-                className="w-20 px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-bold text-center outline-none focus:border-black"
-              />
-              <span className="text-xs text-gray-400">/ пара</span>
-              <button
-                type="button"
-                onClick={() => removeTier(idx)}
-                className="ml-auto p-1.5 text-gray-400 hover:text-red-500 rounded-lg"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-          {(form.volumeDiscounts || []).length === 0 && (
-            <p className="text-xs text-gray-400">Знижки за обсяг вимкнено</p>
-          )}
-        </div>
       </div>
 
       {/* Manager Contacts & Showroom Hero */}

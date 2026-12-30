@@ -66,13 +66,6 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
               <span>$1 = {rate.toFixed(2)} ₴</span>
             </div>
           )}
-
-          {vipDiscount > 0 && (
-            <div className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">
-              <Sparkles className="w-3 h-3 text-amber-600" />
-              <span>VIP -${vipDiscount}/пара</span>
-            </div>
-          )}
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5">

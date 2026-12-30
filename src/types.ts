@@ -118,10 +118,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   minOrderPairs: 0,
   wholesaleNotice: 'Оптові ціни доступні після швидкої перевірки партнера',
   telegramWebhookUrl: '',
-  volumeDiscounts: [
-    { minPairs: 15, discountPerPair: 1 },
-    { minPairs: 30, discountPerPair: 2 },
-  ],
+  volumeDiscounts: [],
   metaPixelId: '',
   heroTitle: 'Закритий оптовий шоурум взуття',
   heroSubtitle: 'Виготовлення під замовлення 1–2 тижні • Опт поштучно та ростовками • Власне виробництво',
