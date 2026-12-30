@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Lock, Pencil } from 'lucide-react';
+import { Lock, Pencil, ArrowDownToLine, Eye, EyeOff, Flame } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
+import { db, doc, updateDoc } from '../firebase';
 import { PRODUCT_BADGE_META, type Product } from '../types';
 import { useCurrency } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +17,58 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
   const { formatUAH } = useCurrency();
   const { canViewPrices, isAdmin, vipDiscount } = useAuth();
   const [hovered, setHovered] = useState(false);
+  const [busyAction, setBusyAction] = useState(false);
+
+  const handleQuickToggleStock = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (busyAction) return;
+    setBusyAction(true);
+    try {
+      const next = !product.inStock;
+      await updateDoc(doc(db, 'products', product.id), { inStock: next });
+      toast.success(next ? `${product.name}: в наявності` : `${product.name}: немає в наявності`);
+    } catch {
+      toast.error('Помилка оновлення наявності');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleQuickToggleBottom = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (busyAction) return;
+    setBusyAction(true);
+    try {
+      const next = !product.pushedToBottom;
+      await updateDoc(doc(db, 'products', product.id), {
+        pushedToBottom: next,
+        ...(next && product.badge === 'hit' ? { badge: 'none' } : {}),
+      });
+      toast.success(next ? `${product.name}: опущено в самий низ` : `${product.name}: повернуто в каталог`);
+    } catch {
+      toast.error('Помилка зміни позиції');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleQuickToggleHit = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (busyAction) return;
+    setBusyAction(true);
+    try {
+      const nextIsHit = product.badge !== 'hit';
+      await updateDoc(doc(db, 'products', product.id), {
+        badge: nextIsHit ? 'hit' : 'none',
+        ...(nextIsHit ? { pushedToBottom: false } : {}),
+      });
+      toast.success(nextIsHit ? `${product.name}: додано в Хіти (топ)` : `${product.name}: прибрано з Хітів`);
+    } catch {
+      toast.error('Помилка оновлення бейджа');
+    } finally {
+      setBusyAction(false);
+    }
+  };
 
   const hasSecondImage = product.images.length > 1;
   const activeImg = hovered && hasSecondImage ? product.images[1] : product.images[0];
@@ -68,17 +122,76 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
           )
         )}
 
-        {/* Admin quick-edit link (supports middle-click / Ctrl+click to open in new tab) */}
+        {/* Admin quick-action toolbar (Hit, Push to bottom, Stock toggle, Edit link) */}
         {isAdmin && (
-          <Link
-            to={`/admin?edit=${encodeURIComponent(product.id)}`}
+          <div
             onClick={(e) => e.stopPropagation()}
-            onAuxClick={(e) => e.stopPropagation()}
-            className="absolute top-2.5 right-2.5 z-10 p-2 rounded-full bg-zinc-900/85 hover:bg-black text-white shadow-md backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:scale-105"
-            title="Редагувати модель (Адмін — коліщатко відкриє в новій вкладці)"
+            className={cn(
+              'absolute top-2 right-2 z-10 flex items-center gap-1 p-1 rounded-full bg-zinc-900/85 backdrop-blur-sm shadow-md transition-opacity duration-150',
+              product.pushedToBottom
+                ? 'opacity-100'
+                : 'opacity-95 sm:opacity-0 sm:group-hover:opacity-100'
+            )}
           >
-            <Pencil className="w-3.5 h-3.5" />
-          </Link>
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={handleQuickToggleHit}
+              className={cn(
+                'p-1.5 rounded-full transition-colors disabled:opacity-40',
+                product.badge === 'hit'
+                  ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
+                  : 'text-zinc-200 hover:bg-white/15 hover:text-amber-300'
+              )}
+              title={product.badge === 'hit' ? 'Прибрати з Хітів' : 'Зробити Хітом (підняти в топ)'}
+            >
+              <Flame className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={handleQuickToggleBottom}
+              className={cn(
+                'p-1.5 rounded-full transition-colors disabled:opacity-40',
+                product.pushedToBottom
+                  ? 'bg-indigo-500 text-white hover:bg-indigo-400'
+                  : 'text-zinc-200 hover:bg-white/15 hover:text-indigo-300'
+              )}
+              title={
+                product.pushedToBottom
+                  ? 'Повернути модель з низу в основний список'
+                  : 'Опустити модель в самий низ вітрини'
+              }
+            >
+              <ArrowDownToLine className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={handleQuickToggleStock}
+              className={cn(
+                'p-1.5 rounded-full transition-colors disabled:opacity-40',
+                product.inStock
+                  ? 'text-emerald-400 hover:bg-white/15'
+                  : 'bg-red-500 text-white hover:bg-red-400'
+              )}
+              title={product.inStock ? 'Прибрати з наявності' : 'Повернути в наявність'}
+            >
+              {product.inStock ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            </button>
+
+            <Link
+              to={`/admin?edit=${encodeURIComponent(product.id)}`}
+              onClick={(e) => e.stopPropagation()}
+              onAuxClick={(e) => e.stopPropagation()}
+              className="p-1.5 rounded-full text-zinc-200 hover:bg-white/15 hover:text-white transition-colors"
+              title="Редагувати модель (коліщатко відкриє в новій вкладці)"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         )}
 
         {/* Photo count indicator */}

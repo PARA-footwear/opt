@@ -21,6 +21,7 @@ export interface Product {
   description?: string;
   badge?: ProductBadge;
   sortOrder?: number; // Lower number = earlier on storefront (used for Hit ordering)
+  pushedToBottom?: boolean; // Admin flag: push model to the bottom of in-stock catalog
   season?: string;
   material?: string;
   sole?: string;

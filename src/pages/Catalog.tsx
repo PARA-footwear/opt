@@ -142,6 +142,7 @@ export const Catalog = ({
             description: data.description || '',
             badge: (data.badge as ProductBadge) || 'none',
             sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : undefined,
+            pushedToBottom: Boolean(data.pushedToBottom),
             season: data.season || '',
             material: data.material || '',
             sole: data.sole || '',
@@ -256,13 +257,16 @@ export const Catalog = ({
         const bo = typeof b.sortOrder === 'number' ? b.sortOrder : 999999;
         if (ao !== bo) return ao - bo;
       }
+      const aBottom = Boolean(a.pushedToBottom);
+      const bBottom = Boolean(b.pushedToBottom);
+      if (aBottom !== bBottom) return aBottom ? 1 : -1;
       if (canViewPrices && sortBy === 'price-asc') {
         return (a.price ?? 999999) - (b.price ?? 999999);
       }
       if (canViewPrices && sortBy === 'price-desc') {
         return (b.price ?? -1) - (a.price ?? -1);
       }
-      return a.name.localeCompare(b.name, 'uk');
+      return a.name.localeCompare(b.name, 'uk', { numeric: true });
     });
   }, [
     products,
