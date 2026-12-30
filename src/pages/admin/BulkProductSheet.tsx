@@ -73,6 +73,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   const [isDragSelecting, setIsDragSelecting] = useState(false);
   const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
   const [deletingSelected, setDeletingSelected] = useState(false);
+  const [quickFilter, setQuickFilter] = useState<'all' | 'missing_any' | 'missing_price'>('all');
   const dragModeRef = useRef<'select' | 'deselect'>('select');
   const priceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -103,6 +104,41 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       color: p.color || '',
       lining: p.lining || '',
     };
+
+  const hasMissingPrice = (p: Product) => {
+    const d = getDraft(p);
+    return !d.price || Number(d.price) <= 0;
+  };
+
+  const hasMissingAny = (p: Product) => {
+    const d = getDraft(p);
+    return (
+      !d.price ||
+      Number(d.price) <= 0 ||
+      !d.season ||
+      !d.material ||
+      !d.color ||
+      !d.lining ||
+      !d.sizes.length ||
+      p.images.length === 0
+    );
+  };
+
+  const missingPriceCount = useMemo(
+    () => filteredProducts.filter((p) => hasMissingPrice(p)).length,
+    [filteredProducts, drafts]
+  );
+
+  const missingAnyCount = useMemo(
+    () => filteredProducts.filter((p) => hasMissingAny(p)).length,
+    [filteredProducts, drafts]
+  );
+
+  const visibleProducts = useMemo(() => {
+    if (quickFilter === 'missing_price') return filteredProducts.filter((p) => hasMissingPrice(p));
+    if (quickFilter === 'missing_any') return filteredProducts.filter((p) => hasMissingAny(p));
+    return filteredProducts;
+  }, [filteredProducts, quickFilter, drafts]);
 
   const updateRow = (id: string, p: Product, patch: Partial<BulkDraft>) => {
     setDrafts((prev) => ({
@@ -135,19 +171,19 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   }, [products, drafts]);
 
   const allFilteredSelected =
-    filteredProducts.length > 0 && filteredProducts.every((p) => selectedIds.has(p.id));
+    visibleProducts.length > 0 && visibleProducts.every((p) => selectedIds.has(p.id));
 
   const toggleSelectAllFiltered = () => {
     if (allFilteredSelected) {
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        filteredProducts.forEach((p) => next.delete(p.id));
+        visibleProducts.forEach((p) => next.delete(p.id));
         return next;
       });
     } else {
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        filteredProducts.forEach((p) => next.add(p.id));
+        visibleProducts.forEach((p) => next.add(p.id));
         return next;
       });
     }
@@ -160,7 +196,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       setSelectedIds((prev) => {
         const next = new Set(prev);
         for (let i = start; i <= end; i++) {
-          if (filteredProducts[i]) next.add(filteredProducts[i].id);
+          if (visibleProducts[i]) next.add(visibleProducts[i].id);
         }
         return next;
       });
@@ -265,7 +301,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     setDrafts((prev) => {
       const next = { ...prev };
       for (let i = 0; i < lines.length; i++) {
-        const target = filteredProducts[startIdx + i];
+        const target = visibleProducts[startIdx + i];
         if (!target) break;
         const val = Number(lines[i].replace(',', '.').replace(/[^\d.-]/g, ''));
         if (isNaN(val) || val < 0) continue;
@@ -283,7 +319,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   const handlePriceKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const nextProd = filteredProducts[idx + 1];
+      const nextProd = visibleProducts[idx + 1];
       if (nextProd) {
         const el = priceInputRefs.current[nextProd.id];
         el?.focus();
@@ -291,7 +327,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      const prevProd = filteredProducts[idx - 1];
+      const prevProd = visibleProducts[idx - 1];
       if (prevProd) {
         const el = priceInputRefs.current[prevProd.id];
         el?.focus();
@@ -340,7 +376,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-xs font-bold tabular-nums">
-              Виділено: {selectedIds.size} / {filteredProducts.length}
+              Виділено: {selectedIds.size} / {visibleProducts.length}
             </span>
             <button
               type="button"
@@ -353,9 +389,39 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                 </>
               ) : (
                 <>
-                  <CheckSquare className="w-3.5 h-3.5" /> Вибрати всі ({filteredProducts.length})
+                  <CheckSquare className="w-3.5 h-3.5" /> Вибрати всі ({visibleProducts.length})
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setQuickFilter((f) => (f === 'missing_price' ? 'all' : 'missing_price'))
+              }
+              className={cn(
+                'px-2.5 py-1 rounded-lg border text-xs font-bold tabular-nums transition-colors',
+                quickFilter === 'missing_price'
+                  ? 'bg-red-600 border-red-600 text-white'
+                  : 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100'
+              )}
+            >
+              Без ціни ({missingPriceCount})
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setQuickFilter((f) => (f === 'missing_any' ? 'all' : 'missing_any'))
+              }
+              className={cn(
+                'px-2.5 py-1 rounded-lg border text-xs font-bold tabular-nums transition-colors',
+                quickFilter === 'missing_any'
+                  ? 'bg-red-600 border-red-600 text-white'
+                  : 'bg-white border-red-200 text-red-700 hover:bg-red-50'
+              )}
+            >
+              З пропусками ({missingAnyCount})
             </button>
 
             {selectedIds.size > 0 &&
@@ -655,7 +721,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             </tr>
           </thead>
           <tbody>
-            {filteredProducts.map((p, idx) => {
+            {visibleProducts.map((p, idx) => {
               const d = getDraft(p);
               const isSelected = selectedIds.has(p.id);
               const nameDirty = p.name !== d.name;
@@ -668,6 +734,14 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               const colorDirty = (p.color || '') !== (d.color || '');
               const liningDirty = (p.lining || '') !== (d.lining || '');
               const badgeDirty = (p.badge || 'none') !== d.badge;
+
+              const priceMissing = !d.price || Number(d.price) <= 0;
+              const photoMissing = p.images.length === 0;
+              const sizesMissing = !d.sizes || d.sizes.length === 0;
+              const seasonMissing = !d.season;
+              const materialMissing = !d.material;
+              const colorMissing = !d.color;
+              const liningMissing = !d.lining;
 
               return (
                 <tr
@@ -706,7 +780,15 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   {/* Photo + Editable Model Name */}
                   <td className={cn('border border-gray-300 p-0', nameDirty && 'bg-amber-50')}>
                     <div className="flex items-center gap-2 pl-1.5">
-                      <div className="w-9 h-9 my-0.5 rounded-md bg-gray-100 border border-gray-200 overflow-hidden shrink-0">
+                      <div
+                        className={cn(
+                          'w-9 h-9 my-0.5 rounded-md overflow-hidden shrink-0 border',
+                          photoMissing
+                            ? 'bg-red-100 border-red-400'
+                            : 'bg-gray-100 border-gray-200'
+                        )}
+                        title={photoMissing ? 'Немає фото!' : undefined}
+                      >
                         {p.images[0] && (
                           <img
                             src={p.images[0]}
@@ -742,7 +824,12 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   </td>
 
                   {/* Price */}
-                  <td className={cn('border border-gray-300 p-0', priceDirty && 'bg-amber-50')}>
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      priceDirty ? 'bg-amber-50' : priceMissing && 'bg-red-100/80'
+                    )}
+                  >
                     <input
                       ref={(el) => {
                         priceInputRefs.current[p.id] = el;
@@ -754,7 +841,10 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       onChange={(e) => updateRow(p.id, p, { price: Number(e.target.value) })}
                       onPaste={(e) => handlePricePaste(idx, e)}
                       onKeyDown={(e) => handlePriceKeyDown(idx, e)}
-                      className="w-full h-8 px-2 text-right bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-bold text-gray-900 tabular-nums"
+                      className={cn(
+                        'w-full h-8 px-2 text-right bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-bold tabular-nums',
+                        priceMissing ? 'text-red-700' : 'text-gray-900'
+                      )}
                     />
                   </td>
 
@@ -782,8 +872,12 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   {/* Sizes */}
                   <td
                     className={cn(
-                      'border border-gray-300 px-2 text-center text-[11px] font-semibold text-gray-700 tabular-nums whitespace-nowrap',
-                      sizesDirty && 'bg-amber-50'
+                      'border border-gray-300 px-2 text-center text-[11px] font-semibold tabular-nums whitespace-nowrap',
+                      sizesDirty
+                        ? 'bg-amber-50 text-gray-700'
+                        : sizesMissing
+                          ? 'bg-red-100/80 text-red-700'
+                          : 'text-gray-700'
                     )}
                     title={d.sizes.join(', ')}
                   >
@@ -791,11 +885,19 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   </td>
 
                   {/* Season */}
-                  <td className={cn('border border-gray-300 p-0', seasonDirty && 'bg-amber-50')}>
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      seasonDirty ? 'bg-amber-50' : seasonMissing && 'bg-red-50'
+                    )}
+                  >
                     <select
                       value={d.season}
                       onChange={(e) => updateRow(p.id, p, { season: e.target.value })}
-                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
+                      className={cn(
+                        'w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black',
+                        seasonMissing ? 'text-red-500 font-semibold' : 'text-gray-700'
+                      )}
                     >
                       <option value="">—</option>
                       {SEASONS.map((s) => (
@@ -807,11 +909,19 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   </td>
 
                   {/* Material */}
-                  <td className={cn('border border-gray-300 p-0', materialDirty && 'bg-amber-50')}>
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      materialDirty ? 'bg-amber-50' : materialMissing && 'bg-red-50'
+                    )}
+                  >
                     <select
                       value={d.material}
                       onChange={(e) => updateRow(p.id, p, { material: e.target.value })}
-                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
+                      className={cn(
+                        'w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black',
+                        materialMissing ? 'text-red-500 font-semibold' : 'text-gray-700'
+                      )}
                     >
                       <option value="">—</option>
                       {MATERIALS.map((m) => (
@@ -823,11 +933,19 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   </td>
 
                   {/* Color */}
-                  <td className={cn('border border-gray-300 p-0', colorDirty && 'bg-amber-50')}>
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      colorDirty ? 'bg-amber-50' : colorMissing && 'bg-red-50'
+                    )}
+                  >
                     <select
                       value={d.color}
                       onChange={(e) => updateRow(p.id, p, { color: e.target.value })}
-                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
+                      className={cn(
+                        'w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black',
+                        colorMissing ? 'text-red-500 font-semibold' : 'text-gray-700'
+                      )}
                     >
                       <option value="">—</option>
                       {COLORS.map((c) => (
@@ -839,11 +957,19 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   </td>
 
                   {/* Lining */}
-                  <td className={cn('border border-gray-300 p-0', liningDirty && 'bg-amber-50')}>
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      liningDirty ? 'bg-amber-50' : liningMissing && 'bg-red-50'
+                    )}
+                  >
                     <select
                       value={d.lining}
                       onChange={(e) => updateRow(p.id, p, { lining: e.target.value })}
-                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
+                      className={cn(
+                        'w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black',
+                        liningMissing ? 'text-red-500 font-semibold' : 'text-gray-700'
+                      )}
                     >
                       <option value="">—</option>
                       {LININGS.map((l) => (
