@@ -31,6 +31,7 @@ interface ParsedRow {
   rowNum: number;
   name: string;
   category: string;
+  baseCost: number;
   price: number;
   sizes: string[];
   sizeChart: Record<string, string>;
@@ -263,6 +264,10 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
   const [excelFileName, setExcelFileName] = useState<string>('');
   const [rawExcelRows, setRawExcelRows] = useState<Record<string, unknown>[]>([]);
   const [defaultCategory, setDefaultCategory] = useState<string>(CATEGORIES[1] || CATEGORIES[0]);
+  const [applyMarkup, setApplyMarkup] = useState(true);
+  const [regularMarkup, setRegularMarkup] = useState(9);
+  const [winterMarkup, setWinterMarkup] = useState(11);
+  const [roundPrice, setRoundPrice] = useState(true);
   const [onlyWithPrice, setOnlyWithPrice] = useState(false);
   const [updateExistingPhotos, setUpdateExistingPhotos] = useState(false);
   const [skipWithoutPhotos, setSkipWithoutPhotos] = useState(false);
@@ -314,7 +319,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
           defaultCategory;
 
         const priceRaw = getColumnValue(row, ['ціна', 'цена', 'price', 'price_usd', 'опт']);
-        const price = parsePriceValue(priceRaw);
+        const baseCost = parsePriceValue(priceRaw);
 
         const sizeChartRaw = getColumnValue(row, [
           'сетка',
@@ -332,6 +337,13 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         const sizeChart = { ...fromSizes.sizeChart, ...fromChart.sizeChart };
 
         const season = normalizeSeason(getColumnValue(row, ['сезон', 'season']));
+        let finalPrice = baseCost;
+        if (applyMarkup && baseCost > 0) {
+          const isWinter = season === 'Зима';
+          const added = baseCost + (isWinter ? winterMarkup : regularMarkup);
+          finalPrice = roundPrice ? Math.round(added) : Number(added.toFixed(2));
+        }
+
         const material = normalizeMaterial(
           getColumnValue(row, ['матеріал', 'материал', 'верх', 'material'])
         );
@@ -354,7 +366,8 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
           rowNum: idx + 2,
           name,
           category: matchedCat,
-          price,
+          baseCost,
+          price: finalPrice,
           sizes:
             mergedSizes.length > 0 ? mergedSizes : existingProduct?.sizes || [...AVAILABLE_SIZES],
           sizeChart,
@@ -371,7 +384,16 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         };
       })
       .filter((r): r is ParsedRow => r !== null);
-  }, [rawExcelRows, existingByName, folderMap, defaultCategory]);
+  }, [
+    rawExcelRows,
+    existingByName,
+    folderMap,
+    defaultCategory,
+    applyMarkup,
+    regularMarkup,
+    winterMarkup,
+    roundPrice,
+  ]);
 
   const handleFolderSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
@@ -797,7 +819,63 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
 
           {/* Options & Summary */}
           {parsedRows.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-xs">
+            <div className="bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-xs space-y-2.5">
+              {/* Auto-markup row */}
+              <div className="flex flex-wrap items-center gap-3 pb-2.5 border-b border-gray-200/80">
+                <label className="inline-flex items-center gap-2 cursor-pointer font-bold text-gray-900">
+                  <input
+                    type="checkbox"
+                    checked={applyMarkup}
+                    onChange={(e) => setApplyMarkup(e.target.checked)}
+                    disabled={importing}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                  Націнка до собівартості:
+                </label>
+
+                {applyMarkup && (
+                  <>
+                    <label className="inline-flex items-center gap-1.5 font-semibold text-gray-700">
+                      <span>Весна/Осінь/Літо +$</span>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        value={regularMarkup}
+                        onChange={(e) => setRegularMarkup(Math.max(0, Number(e.target.value) || 0))}
+                        disabled={importing}
+                        className="w-14 px-2 py-1 rounded-lg border border-gray-300 bg-white font-bold text-center tabular-nums outline-none focus:border-black"
+                      />
+                    </label>
+
+                    <label className="inline-flex items-center gap-1.5 font-semibold text-gray-700">
+                      <span>Зима +$</span>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        value={winterMarkup}
+                        onChange={(e) => setWinterMarkup(Math.max(0, Number(e.target.value) || 0))}
+                        disabled={importing}
+                        className="w-14 px-2 py-1 rounded-lg border border-gray-300 bg-white font-bold text-center tabular-nums outline-none focus:border-black"
+                      />
+                    </label>
+
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-gray-600">
+                      <input
+                        type="checkbox"
+                        checked={roundPrice}
+                        onChange={(e) => setRoundPrice(e.target.checked)}
+                        disabled={importing}
+                        className="w-3.5 h-3.5 accent-black"
+                      />
+                      Округлити до $1
+                    </label>
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-4">
                 <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-gray-700">
                   <input
@@ -852,6 +930,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
               <div className="font-bold text-gray-700 tabular-nums">
                 Збіг по фото: <span className="text-emerald-700">{matchedPhotoRowsCount}</span> /{' '}
                 {parsedRows.length}
+              </div>
               </div>
             </div>
           )}
@@ -951,8 +1030,13 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                           <td className="px-3 py-2 text-gray-700 whitespace-nowrap">
                             {r.category}
                           </td>
-                          <td className="px-3 py-2 text-right font-bold text-gray-900 tabular-nums">
-                            ${r.price}
+                          <td className="px-3 py-2 text-right font-bold text-gray-900 tabular-nums whitespace-nowrap">
+                            <div>${r.price}</div>
+                            {applyMarkup && r.baseCost > 0 && r.price !== r.baseCost && (
+                              <div className="text-[10px] font-medium text-gray-400">
+                                собів. ${r.baseCost}
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-2 text-gray-600 max-w-[260px] truncate" title={sizePreview}>
                             {sizePreview}
