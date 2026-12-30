@@ -14,7 +14,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/src/lib/utils';
+import { cn, pluralUk } from '@/src/lib/utils';
 import type { CartItem } from '../types';
 import {
   db,
@@ -49,12 +49,14 @@ export const Cart = ({
   onRemove,
   onClear,
   onUpdateQuantity,
+  onSetQuantity,
   onSyncItems,
 }: {
   items: CartItem[];
   onRemove: (id: string) => void;
   onClear: () => void;
   onUpdateQuantity: (id: string, delta: number) => void;
+  onSetQuantity: (id: string, nextQty: number) => void;
   onSyncItems: (updater: (prev: CartItem[]) => CartItem[]) => void;
 }) => {
   const { user, profile, canViewPrices, openAccessModal } = useAuth();
@@ -71,7 +73,7 @@ export const Cart = ({
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<string | null>(null);
   const [unavailableProductIds, setUnavailableProductIds] = useState<Record<string, string>>({});
@@ -189,7 +191,7 @@ export const Cart = ({
   }
 
   const toggleGroup = (productId: string) => {
-    setExpandedGroups((prev) => ({ ...prev, [productId]: !prev[productId] }));
+    setCollapsedGroups((prev) => ({ ...prev, [productId]: !prev[productId] }));
   };
 
   const subtotal = Math.round(items.reduce((acc, item) => acc + item.price * item.quantity, 0) * 100) / 100;
@@ -365,7 +367,7 @@ export const Cart = ({
               {Object.entries(groupedItems).map(([productId, group]) => {
                 const groupTotal = Math.round(group.items.reduce((sum, i) => sum + i.price * i.quantity, 0) * 100) / 100;
                 const totalPairs = group.items.reduce((sum, i) => sum + i.quantity, 0);
-                const isExpanded = expandedGroups[productId];
+                const isExpanded = !collapsedGroups[productId];
                 const summary = group.items.map((item) => `${item.size}(${item.quantity})`).join(', ');
                 const unavailableReason =
                   unavailableProductIds[productId] ||
@@ -390,11 +392,11 @@ export const Cart = ({
                       className="flex items-center justify-between p-3 md:p-4 bg-gray-50/50 border-b border-gray-100 cursor-pointer hover:bg-gray-100/50 transition-colors gap-2"
                     >
                       <div className="flex items-center gap-3 md:gap-4 min-w-0">
-                        <div className="w-12 h-12 md:w-14 md:h-14 bg-gray-50 rounded-xl overflow-hidden shrink-0 border border-gray-200/80">
+                        <div className="w-12 h-12 md:w-14 md:h-14 bg-white rounded-xl overflow-hidden shrink-0 border border-gray-200/80 p-0.5 flex items-center justify-center">
                           <img
                             src={group.image}
                             alt={group.name}
-                            className="block w-full h-full object-cover object-center"
+                            className="block w-full h-full object-contain object-center"
                             referrerPolicy="no-referrer"
                           />
                         </div>
@@ -403,8 +405,8 @@ export const Cart = ({
                             {group.name}
                           </h3>
                           <div className="flex items-center gap-2 mt-1">
-                            <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded-md font-bold whitespace-nowrap">
-                              {totalPairs} {totalPairs === 1 ? 'пара' : totalPairs < 5 ? 'пари' : 'пар'}
+                            <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded-md font-bold whitespace-nowrap tabular-nums">
+                              {totalPairs} {pluralUk(totalPairs, ['пара', 'пари', 'пар'])}
                             </span>
                             {!isExpanded && (
                               <p className="text-[10px] md:text-xs text-gray-500 font-medium truncate">
@@ -425,33 +427,31 @@ export const Cart = ({
                           </div>
                         </div>
 
-                        {isExpanded && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (confirmDeleteGroupId === productId) {
-                                group.items.forEach((item) => onRemove(item.id));
-                                setConfirmDeleteGroupId(null);
-                              } else {
-                                setConfirmDeleteGroupId(productId);
-                                setTimeout(() => setConfirmDeleteGroupId(null), 3000);
-                              }
-                            }}
-                            className={cn(
-                              'p-2 rounded-xl transition-all flex items-center justify-center',
-                              confirmDeleteGroupId === productId
-                                ? 'bg-red-500 text-white'
-                                : 'bg-red-50 text-red-400 hover:bg-red-100 hover:text-red-500'
-                            )}
-                            title="Видалити всю модель"
-                          >
-                            {confirmDeleteGroupId === productId ? (
-                              <Check className="w-4 h-4" />
-                            ) : (
-                              <Trash2 className="w-4 h-4" />
-                            )}
-                          </button>
-                        )}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirmDeleteGroupId === productId) {
+                              group.items.forEach((item) => onRemove(item.id));
+                              setConfirmDeleteGroupId(null);
+                            } else {
+                              setConfirmDeleteGroupId(productId);
+                              setTimeout(() => setConfirmDeleteGroupId(null), 3000);
+                            }
+                          }}
+                          className={cn(
+                            'p-2 rounded-xl transition-all flex items-center justify-center',
+                            confirmDeleteGroupId === productId
+                              ? 'bg-red-500 text-white'
+                              : 'bg-red-50 text-red-400 hover:bg-red-100 hover:text-red-500'
+                          )}
+                          title="Видалити всю модель"
+                        >
+                          {confirmDeleteGroupId === productId ? (
+                            <Check className="w-4 h-4" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                        </button>
 
                         <motion.div
                           animate={{ rotate: isExpanded ? 180 : 0 }}
@@ -486,23 +486,38 @@ export const Cart = ({
 
                                   <div className="flex items-center border border-gray-200 rounded-xl bg-white h-10 overflow-hidden shadow-sm">
                                     <button
+                                      type="button"
+                                      disabled={item.quantity <= 1}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         onUpdateQuantity(item.id, -1);
                                       }}
-                                      className="px-3 h-full hover:bg-gray-50 transition-colors text-gray-400 hover:text-black"
+                                      className="px-3 h-full hover:bg-gray-50 transition-colors text-gray-500 hover:text-black disabled:opacity-30 disabled:cursor-not-allowed"
                                     >
                                       <Minus className="w-3.5 h-3.5" />
                                     </button>
-                                    <span className="w-8 text-center font-bold text-sm text-gray-900">
-                                      {item.quantity}
-                                    </span>
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={999}
+                                      inputMode="numeric"
+                                      value={item.quantity}
+                                      onClick={(e) => e.stopPropagation()}
+                                      onChange={(e) => {
+                                        const parsed = parseInt(e.target.value, 10);
+                                        if (!isNaN(parsed) && parsed >= 1) {
+                                          onSetQuantity(item.id, parsed);
+                                        }
+                                      }}
+                                      className="w-11 text-center font-bold text-sm text-gray-900 outline-none bg-transparent tabular-nums"
+                                    />
                                     <button
+                                      type="button"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         onUpdateQuantity(item.id, 1);
                                       }}
-                                      className="px-3 h-full hover:bg-gray-50 transition-colors text-gray-400 hover:text-black"
+                                      className="px-3 h-full hover:bg-gray-50 transition-colors text-gray-500 hover:text-black"
                                     >
                                       <Plus className="w-3.5 h-3.5" />
                                     </button>
@@ -592,7 +607,7 @@ export const Cart = ({
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="Іван Іванов"
+                    placeholder="Олександр Коваленко"
                     className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none transition-all"
                   />
                 </div>
@@ -748,8 +763,8 @@ export const Cart = ({
               <div className="mb-4 p-3 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Мінімальне оптове замовлення — <strong>{minPairs} пар</strong>. Додайте ще{' '}
-                  {minPairs - totalQuantity} пар.
+                  Мінімальне оптове замовлення — <strong>{minPairs} {pluralUk(minPairs, ['пара', 'пари', 'пар'])}</strong>. Додайте ще{' '}
+                  {minPairs - totalQuantity} {pluralUk(minPairs - totalQuantity, ['пару', 'пари', 'пар'])}.
                 </span>
               </div>
             )}

@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Package, Copy, Truck, ChevronRight, Lock, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/src/lib/utils';
+import { cn, pluralUk } from '@/src/lib/utils';
+import { formatUSD } from '../lib/pricing';
 import { db, collection, query, where, orderBy, onSnapshot } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/SettingsContext';
@@ -78,7 +79,7 @@ export const ClientOrders = ({
           <Lock className="w-8 h-8 text-gray-500" />
         </div>
         <h2 className="text-2xl font-bold text-gray-900">Історія замовлень</h2>
-        <p className="text-gray-500 mt-2 mb-8">Увійдіть в схвалений акаунт, щоб переглянути свої замовлення.</p>
+        <p className="text-gray-500 mt-2 mb-8">Увійдіть у схвалений акаунт, щоб переглянути свої замовлення.</p>
         <button
           onClick={() => openAccessModal('login')}
           className="inline-flex items-center gap-2 bg-black text-white px-8 py-4 rounded-2xl font-bold hover:bg-gray-800 transition-all"
@@ -116,12 +117,12 @@ export const ClientOrders = ({
         <div className="bg-gray-50 rounded-3xl p-12 text-center">
           <Package className="w-10 h-10 text-gray-300 mx-auto mb-4" />
           <p className="font-bold text-gray-700">У вас ще немає замовлень</p>
-          <p className="text-sm text-gray-400 mt-1 mb-6">Виберіть моделі в каталозі та оформіть перше замовлення.</p>
+          <p className="text-sm text-gray-400 mt-1 mb-6">Оберіть моделі в каталозі та оформіть перше замовлення.</p>
           <Link
             to="/"
             className="inline-flex items-center gap-2 bg-black text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-gray-800 transition-colors"
           >
-            Перейти в каталог
+            Перейти до каталогу
           </Link>
         </div>
       ) : (
@@ -162,10 +163,10 @@ export const ClientOrders = ({
                     <p className="text-xs text-gray-400 mt-0.5">{dateStr}</p>
                   </div>
 
-                  <div className="text-right">
-                    <div className="text-lg font-black text-gray-900">${order.total}</div>
-                    <div className="text-xs text-gray-400">
-                      {formatUAH(order.total)} • {totalPairs} пар
+                  <div className="text-right tabular-nums">
+                    <div className="text-lg font-black text-gray-900">${formatUSD(order.total)}</div>
+                    <div className="text-xs text-zinc-500">
+                      {formatUAH(order.total)} • {totalPairs} {pluralUk(totalPairs, ['пара', 'пари', 'пар'])}
                     </div>
                   </div>
                 </div>
@@ -190,14 +191,14 @@ export const ClientOrders = ({
                   </div>
                 )}
 
-                <div className="space-y-1.5 text-sm">
+                <div className="space-y-1.5 text-sm tabular-nums">
                   {order.items.map((item, idx) => (
                     <div key={idx} className="flex justify-between text-gray-700">
                       <span>
                         {item.name} <span className="text-gray-400">({item.size})</span> ×{' '}
                         {item.quantity}
                       </span>
-                      <span className="font-bold">${item.price * item.quantity}</span>
+                      <span className="font-bold">${formatUSD(item.price * item.quantity)}</span>
                     </div>
                   ))}
                 </div>
@@ -211,7 +212,7 @@ export const ClientOrders = ({
                       type="button"
                       onClick={() => {
                         onRepeatOrder(order.items);
-                        toast.success('Товари з замовлення додано в кошик');
+                        toast.success('Товари із замовлення додано до кошика');
                         navigate('/cart');
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"

@@ -18,7 +18,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/src/lib/utils';
+import { cn, pluralUk } from '@/src/lib/utils';
 import type { Product, CartItem } from '../types';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
@@ -136,7 +136,7 @@ export const ProductModal = ({
       });
     });
     setIndividualQuantities(product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {}));
-    toast.success('Додано в кошик');
+    toast.success('Додано до кошика');
   };
 
   const handleShare = async () => {
@@ -307,9 +307,9 @@ export const ProductModal = ({
           </button>
         </div>
 
-        <div className="grid md:grid-cols-2 max-h-[90vh] overflow-y-auto overflow-x-hidden">
+        <div className="grid md:grid-cols-2 max-h-[90vh] overflow-y-auto md:overflow-hidden overflow-x-hidden">
           {/* Gallery */}
-          <div className="bg-gray-50 flex flex-col relative group/gallery border-b md:border-b-0 md:border-r border-gray-100 w-full overflow-hidden">
+          <div className="bg-white flex flex-col relative group/gallery border-b md:border-b-0 md:border-r border-gray-100 w-full overflow-hidden">
             <div className="relative w-full">
               <motion.div
                 className="w-full aspect-square md:aspect-[4/5] overflow-hidden flex items-center justify-center p-2 md:p-4 relative cursor-zoom-in touch-pan-y"
@@ -390,7 +390,7 @@ export const ProductModal = ({
             </div>
 
             {product.images.length > 1 && (
-              <div className="p-3 md:p-4 flex gap-2 overflow-x-auto scrollbar-hide bg-white/30 border-t border-gray-100">
+              <div className="p-3 md:p-4 flex gap-2 overflow-x-auto no-scrollbar bg-white border-t border-gray-100">
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
@@ -408,7 +408,7 @@ export const ProductModal = ({
           </div>
 
           {/* Product Details */}
-          <div className="p-5 md:p-8 flex flex-col min-w-0">
+          <div className="p-5 md:p-8 flex flex-col min-w-0 md:max-h-[90vh] md:overflow-y-auto">
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-block px-2 py-1 bg-gray-100 text-gray-500 text-[10px] font-bold uppercase tracking-widest rounded-md">
@@ -654,7 +654,7 @@ export const ProductModal = ({
                     {!product.inStock
                       ? 'Немає в наявності'
                       : totalPairsSelected > 0
-                      ? `Додати до кошика (${totalPairsSelected} пар) — $${formatUSD(totalIndividualPrice)}`
+                      ? `Додати до кошика (${totalPairsSelected} ${pluralUk(totalPairsSelected, ['пара', 'пари', 'пар'])}) — $${formatUSD(totalIndividualPrice)}`
                       : 'Оберіть розміри'}
                   </button>
                   <button

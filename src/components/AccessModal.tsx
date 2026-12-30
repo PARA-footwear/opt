@@ -15,6 +15,8 @@ import {
   MessageCircle,
   ShieldAlert,
   ArrowLeft,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -69,6 +71,7 @@ export const AccessModal = () => {
   const [tab, setTab] = useState<AuthModalTab>(accessModalTab);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Login form
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -105,6 +108,21 @@ export const AccessModal = () => {
       closeAccessModal();
     }
   }, [accessModalOpen, canViewPrices, closeAccessModal]);
+
+  // Escape key & body scroll lock
+  useEffect(() => {
+    if (!accessModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeAccessModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [accessModalOpen, closeAccessModal]);
 
   const tgUrl = getTelegramUrl(
     profile?.phone
@@ -143,7 +161,7 @@ export const AccessModal = () => {
       } else if (err.code === 'auth/operation-not-allowed') {
         setFormError('Вхід за паролем ще не увімкнено в Firebase Console');
       } else {
-        setFormError(`Помилка входу (${err.code || 'unknown'}). Спробуйте ще раз.`);
+        setFormError('Помилка входу. Перевірте з’єднання з інтернетом та спробуйте ще раз.');
       }
     } finally {
       setSubmitting(false);
@@ -284,7 +302,7 @@ export const AccessModal = () => {
       } else if (err.code === 'auth/operation-not-allowed') {
         setFormError('Реєстрацію за паролем ще не увімкнено в Firebase Console (Email/Password).');
       } else {
-        setFormError(`Не вдалося надіслати заявку (${err.code || err.message || 'error'}).`);
+        setFormError('Не вдалося надіслати заявку. Перевірте дані та спробуйте ще раз.');
       }
     } finally {
       setSubmitting(false);
@@ -578,12 +596,20 @@ export const AccessModal = () => {
                         <KeyRound className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           required
-                          type="password"
+                          type={showPassword ? 'text' : 'password'}
                           value={loginPassword}
                           onChange={(e) => setLoginPassword(e.target.value)}
                           placeholder="••••••"
-                          className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                          className="w-full pl-10 pr-11 py-3 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700"
+                          aria-label={showPassword ? 'Сховати пароль' : 'Показати пароль'}
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
                       </div>
                     </div>
 
@@ -703,12 +729,20 @@ export const AccessModal = () => {
                         <input
                           required
                           minLength={6}
-                          type="password"
+                          type={showPassword ? 'text' : 'password'}
                           value={regPassword}
                           onChange={(e) => setRegPassword(e.target.value)}
                           placeholder="Мінімум 6 символів"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                          className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700"
+                          aria-label={showPassword ? 'Сховати пароль' : 'Показати пароль'}
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
                       </div>
                     </div>
 

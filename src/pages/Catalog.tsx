@@ -16,7 +16,8 @@ import {
   Layers,
   SlidersHorizontal,
 } from 'lucide-react';
-import { cn } from '@/src/lib/utils';
+import { cn, pluralUk } from '@/src/lib/utils';
+import { toast } from 'sonner';
 import {
   db,
   collection,
@@ -46,7 +47,14 @@ export const Catalog = ({
   onAddToCart: (item: CartItem) => void;
   cartItems: CartItem[];
 }) => {
-  const { user, canViewPrices, isAccessExpired, vipDiscount, openAccessModal } = useAuth();
+  const {
+    user,
+    canViewPrices,
+    isAccessExpired,
+    loading: authLoading,
+    vipDiscount,
+    openAccessModal,
+  } = useAuth();
   const {
     settings,
     rate,
@@ -78,8 +86,9 @@ export const Catalog = ({
   const [pdfMarkup, setPdfMarkup] = useState<number>(0);
   const [pdfMode, setPdfMode] = useState<'photos' | 'table'>('photos');
 
-  // Handle ?invite=CODE in URL
+  // Handle ?invite=CODE in URL (wait for auth to finish so approved users don't see a flash)
   useEffect(() => {
+    if (authLoading) return;
     const invite = searchParams.get('invite');
     if (invite && !canViewPrices) {
       openAccessModal('register', invite);
@@ -87,7 +96,22 @@ export const Catalog = ({
       next.delete('invite');
       setSearchParams(next, { replace: true });
     }
-  }, [searchParams, canViewPrices, openAccessModal, setSearchParams]);
+  }, [authLoading, searchParams, canViewPrices, openAccessModal, setSearchParams]);
+
+  // Escape & body scroll lock for PDF export modal
+  useEffect(() => {
+    if (!pdfModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPdfModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [pdfModalOpen]);
 
   // Handle ?product=ID in URL (direct shareable product link)
   useEffect(() => {
@@ -272,7 +296,7 @@ export const Catalog = ({
       ...p,
       price: getEffectivePrice(p.price, vipDiscount),
     }));
-    openPrintablePriceList({
+    const opened = openPrintablePriceList({
       products: listForPdf,
       rate,
       showPrices: canViewPrices,
@@ -283,10 +307,25 @@ export const Catalog = ({
           ? 'BRAXTON.OPT — Оптовий каталог'
           : `BRAXTON.OPT — ${activeCategory}`,
     });
+    if (!opened) {
+      toast.error('Браузер заблокував спливаюче вікно. Дозвольте спливаючі вікна для збереження PDF.');
+      return;
+    }
     setPdfModalOpen(false);
   };
 
+  const resetAllFilters = () => {
+    setSearchTerm('');
+    setActiveCategory('Всі');
+    setOnlyInStock(false);
+    setSeasonFilter('');
+    setMaterialFilter('');
+    setColorFilter('');
+    setLiningFilter('');
+  };
+
   const tgUrl = getTelegramUrl('Добрий день! Хочу отримати оптовий доступ до каталогу BRAXTON.OPT.');
+  const partnerTgUrl = getTelegramUrl('Добрий день! Питання щодо оптового замовлення BRAXTON.OPT.');
   const viberUrl = getViberUrl();
 
   if (loading) {
@@ -316,7 +355,10 @@ export const Catalog = ({
                 ) : (
                   <>
                     <Lock className="w-3.5 h-3.5" />
-                    <span>B2B Showroom • <span className="tabular-nums">{inStockCount}</span> моделей в наявності</span>
+                    <span>
+                      Оптовий шоурум • <span className="tabular-nums">{inStockCount}</span>{' '}
+                      {pluralUk(inStockCount, ['модель', 'моделі', 'моделей'])} у наявності
+                    </span>
                   </>
                 )}
               </div>
@@ -399,7 +441,7 @@ export const Catalog = ({
         </div>
       ) : (
         /* Approved Partner Strip */
-        <div className="bg-zinc-950 text-white rounded-2xl sm:rounded-3xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div className="bg-zinc-950 text-white rounded-2xl sm:rounded-3xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <span className="font-black tracking-tight text-sm text-white">
               Оптовий кабінет
@@ -410,14 +452,41 @@ export const Catalog = ({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setPdfModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors duration-150"
-          >
-            <FileDown className="w-3.5 h-3.5 shrink-0" />
-            <span>PDF-прайс</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {partnerTgUrl && (
+              <a
+                href={partnerTgUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-[#229ED9]/20 hover:bg-[#229ED9]/30 text-sky-300 text-xs font-bold transition-colors duration-150"
+                title="Написати менеджеру в Telegram"
+              >
+                <Send className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Менеджер TG</span>
+                <span className="sm:hidden">TG</span>
+              </a>
+            )}
+            {viberUrl && (
+              <a
+                href={viberUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-[#7360F2]/25 hover:bg-[#7360F2]/35 text-violet-200 text-xs font-bold transition-colors duration-150"
+                title="Написати менеджеру у Viber"
+              >
+                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Viber</span>
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setPdfModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors duration-150"
+            >
+              <FileDown className="w-3.5 h-3.5 shrink-0" />
+              <span>PDF-прайс</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -615,9 +684,17 @@ export const Catalog = ({
 
       {/* Product Grid or Quick Order Matrix Table */}
       {filteredProducts.length === 0 ? (
-        <div className="py-20 text-center text-gray-400 bg-white rounded-3xl border border-gray-100">
-          <p className="font-bold text-gray-700">Нічого не знайдено</p>
-          <p className="text-sm mt-1">Спробуйте змінити фільтри або пошуковий запит</p>
+        <div className="py-16 px-4 text-center text-zinc-500 bg-white rounded-3xl border border-gray-200/80 shadow-sm space-y-3">
+          <p className="font-bold text-zinc-900 text-base">Нічого не знайдено</p>
+          <p className="text-sm text-zinc-500">Спробуйте змінити фільтри або пошуковий запит</p>
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+            Скинути всі фільтри
+          </button>
         </div>
       ) : viewMode === 'table' ? (
         <QuickOrderTable
@@ -647,8 +724,14 @@ export const Catalog = ({
 
       {/* PDF Export Modal */}
       {pdfModalOpen && (
-        <div className="fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div
+          className="fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPdfModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between">
               <h3 className="font-black text-lg text-gray-900">Експорт PDF-прайсу</h3>
               <button
@@ -659,9 +742,10 @@ export const Catalog = ({
               </button>
             </div>
             <p className="text-xs text-gray-500 leading-relaxed">
-              Сформує красивий каталог у наявності ({filteredProducts.filter((p) => p.inStock).length}{' '}
-              моделей) з фото, розмірами та цінами. Якщо ви формуєте каталог для своїх покупців —
-              можете одразу додати свою націнку.
+              {(() => {
+                const count = filteredProducts.filter((p) => p.inStock).length;
+                return `Сформує каталог моделей у наявності (${count} ${pluralUk(count, ['модель', 'моделі', 'моделей'])}) з фото, розмірами та цінами. Якщо ви формуєте каталог для своїх покупців — можете одразу додати свою націнку.`;
+              })()}
             </p>
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">

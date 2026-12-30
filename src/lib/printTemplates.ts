@@ -5,7 +5,8 @@ function escapeHtml(str: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function openPrintablePriceList(params: {
@@ -313,11 +314,11 @@ export function openPrintablePriceList(params: {
 </html>`;
 
   const w = window.open('', '_blank');
-  if (w) {
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-  }
+  if (!w) return false;
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  return true;
 }
 
 export function openWarehousePickingSheet(order: Order, formatUAH: (usd: number) => string) {
@@ -437,11 +438,11 @@ export function openWarehousePickingSheet(order: Order, formatUAH: (usd: number)
 </html>`;
 
   const w = window.open('', '_blank');
-  if (w) {
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-  }
+  if (!w) return false;
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  return true;
 }
 
 export interface MonthlyCommissionRow {
@@ -601,9 +602,9 @@ export function openCommissionReportPrint(params: {
 </html>`;
 
   const w = window.open('', '_blank');
-  if (w) {
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-  }
+  if (!w) return false;
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  return true;
 }

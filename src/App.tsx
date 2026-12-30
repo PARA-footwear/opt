@@ -77,11 +77,18 @@ export default function App() {
     setCart((prev) =>
       prev.map((item) => {
         if (item.id === id) {
-          const newQty = Math.max(1, item.quantity + delta);
+          const newQty = Math.min(999, Math.max(1, item.quantity + delta));
           return { ...item, quantity: newQty };
         }
         return item;
       })
+    );
+  }, []);
+
+  const setItemQuantity = useCallback((id: string, nextQty: number) => {
+    const safe = Math.min(999, Math.max(1, Math.floor(nextQty) || 1));
+    setCart((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, quantity: safe } : item))
     );
   }, []);
 
@@ -104,7 +111,7 @@ export default function App() {
     <AuthProvider>
       <SettingsProvider>
         <Router>
-          <div className="min-h-screen bg-white font-sans text-gray-900">
+          <div className="min-h-screen bg-[#fafafa] font-sans text-gray-900">
             <Navbar cartCount={cart.reduce((acc, item) => acc + item.quantity, 0)} />
             <main>
               <Routes>
@@ -117,6 +124,7 @@ export default function App() {
                       onRemove={removeFromCart}
                       onClear={clearCart}
                       onUpdateQuantity={updateQuantity}
+                      onSetQuantity={setItemQuantity}
                       onSyncItems={syncCartItems}
                     />
                   }

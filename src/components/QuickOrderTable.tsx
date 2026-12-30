@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { ShoppingCart, Layers, Lock, RotateCcw, Plus, Minus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ShoppingCart, Layers, Lock, RotateCcw, Plus, Minus, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/src/lib/utils';
+import { cn, pluralUk } from '@/src/lib/utils';
 import { AVAILABLE_SIZES, PRODUCT_BADGE_META, type CartItem, type Product } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/SettingsContext';
@@ -20,6 +21,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
 }) => {
   const { canViewPrices, vipDiscount, openAccessModal } = useAuth();
   const { formatUAH } = useCurrency();
+  const navigate = useNavigate();
 
   // quantities[productId][size] = number
   const [quantities, setQuantities] = useState<Record<string, Record<string, number>>>({});
@@ -122,7 +124,15 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
     }
 
     if (addedLines > 0) {
-      toast.success(`Додано ${summary.pairs} пар (${summary.modelsCount} мод.) у кошик`);
+      toast.success(
+        `Додано ${summary.pairs} ${pluralUk(summary.pairs, ['пару', 'пари', 'пар'])} (${summary.modelsCount} мод.) до кошика`,
+        {
+          action: {
+            label: 'До кошика',
+            onClick: () => navigate('/cart'),
+          },
+        }
+      );
       setQuantities({});
     }
   };
@@ -159,12 +169,12 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                   onClick={() => onOpenProduct(product)}
                   className="flex items-center gap-3 text-left min-w-0 flex-1"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-white border border-gray-200 overflow-hidden shrink-0 p-0.5 flex items-center justify-center">
                     {product.images[0] && (
                       <img
                         src={product.images[0]}
                         alt={product.name}
-                        className="block w-full h-full object-cover object-center"
+                        className="block w-full h-full object-contain object-center"
                         referrerPolicy="no-referrer"
                       />
                     )}
@@ -221,7 +231,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
               {/* Size tap grid */}
               {product.inStock && (
                 <>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                     {[...product.sizes].sort((a, b) => Number(a) - Number(b)).map((size) => {
                       const val = row[size] || 0;
                       const isActive = val > 0;
@@ -282,19 +292,19 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => bumpQty(product.id, size, -1)}
-                                  className="w-6 h-6 rounded-lg bg-white border border-emerald-200 flex items-center justify-center text-emerald-800 active:scale-90"
+                                  className="w-7 h-7 rounded-lg bg-white border border-emerald-200 flex items-center justify-center text-emerald-800 active:scale-90"
                                 >
-                                  <Minus className="w-3 h-3" />
+                                  <Minus className="w-3.5 h-3.5" />
                                 </button>
-                                <span className="text-xs font-black text-emerald-950 min-w-[16px] text-center">
+                                <span className="text-xs font-black text-emerald-950 min-w-[18px] text-center tabular-nums">
                                   {val}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => bumpQty(product.id, size, 1)}
-                                  className="w-6 h-6 rounded-lg bg-emerald-600 flex items-center justify-center text-white active:scale-90"
+                                  className="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white active:scale-90"
                                 >
-                                  <Plus className="w-3 h-3" />
+                                  <Plus className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </div>
@@ -329,7 +339,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                       {rowPairs > 0 && (
                         <div className="text-right tabular-nums">
                           <span className="text-xs font-black text-emerald-700">
-                            {rowPairs} пар • ${formatUSD(rowPairs * effPrice)}
+                            {rowPairs} {pluralUk(rowPairs, ['пара', 'пари', 'пар'])} • ${formatUSD(rowPairs * effPrice)}
                           </span>
                         </div>
                       )}
@@ -343,10 +353,10 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
       </div>
 
       {/* DESKTOP VIEW: Fast spreadsheet matrix table */}
-      <div className="hidden md:block bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm">
+      <div className="hidden md:block bg-white border border-gray-200 rounded-3xl shadow-sm overflow-clip">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
-            <thead>
+            <thead className="sticky top-16 z-20">
               <tr className="bg-zinc-950 text-white text-[11px] uppercase tracking-wider">
                 <th className="py-3 px-4 text-left font-bold min-w-[210px]">Модель</th>
                 <th className="py-3 px-3 text-right font-bold whitespace-nowrap">Ціна</th>
@@ -387,12 +397,12 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                         onClick={() => onOpenProduct(product)}
                         className="flex items-center gap-3 text-left group"
                       >
-                        <div className="w-11 h-11 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0">
+                        <div className="w-11 h-11 rounded-xl bg-white border border-gray-200 overflow-hidden shrink-0 p-0.5 flex items-center justify-center">
                           {product.images[0] && (
                             <img
                               src={product.images[0]}
                               alt={product.name}
-                              className="block w-full h-full object-cover object-center"
+                              className="block w-full h-full object-contain object-center"
                               referrerPolicy="no-referrer"
                             />
                           )}
@@ -474,14 +484,26 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
 
                     <td className="py-2 px-2 text-center">
                       {product.inStock && canViewPrices && typeof effPrice === 'number' && effPrice > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => addPackToRow(product)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-black hover:text-white text-gray-700 text-[11px] font-bold transition-colors whitespace-nowrap"
-                          title="Додати +1 до кожного доступного розміру"
-                        >
-                          <Layers className="w-3.5 h-3.5" /> +1
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => addPackToRow(product)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-black hover:text-white text-gray-700 text-[11px] font-bold transition-colors whitespace-nowrap"
+                            title="Додати +1 до кожного доступного розміру"
+                          >
+                            <Layers className="w-3.5 h-3.5" /> +1
+                          </button>
+                          {rowPairs > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => clearRow(product.id)}
+                              className="p-1.5 rounded-lg bg-gray-100 hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
+                              title="Скинути кількість у рядку"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-gray-300">—</span>
                       )}
@@ -490,7 +512,9 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     <td className="py-2 px-3 text-right whitespace-nowrap tabular-nums">
                       {rowPairs > 0 ? (
                         <div>
-                          <div className="font-black text-emerald-700">{rowPairs} пар</div>
+                          <div className="font-black text-emerald-700">
+                            {rowPairs} {pluralUk(rowPairs, ['пара', 'пари', 'пар'])}
+                          </div>
                           {typeof effPrice === 'number' && effPrice > 0 && (
                             <div className="text-[10px] text-gray-500 font-bold">
                               ${formatUSD(rowPairs * effPrice)}
@@ -517,7 +541,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
               Обрано у швидкому прайсі
             </div>
             <div className="text-sm sm:text-lg font-black tabular-nums">
-              {summary.pairs} пар ({summary.modelsCount} мод.) • ${formatUSD(summary.totalUsd)}
+              {summary.pairs} {pluralUk(summary.pairs, ['пара', 'пари', 'пар'])} ({summary.modelsCount} мод.) • ${formatUSD(summary.totalUsd)}
               <span className="text-xs font-medium text-zinc-400 ml-1.5">
                 ({formatUAH(summary.totalUsd)})
               </span>
@@ -539,7 +563,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-black transition-colors"
             >
               <ShoppingCart className="w-4 h-4" />
-              Додати все в кошик
+              Додати все до кошика
             </button>
           </div>
         </div>
