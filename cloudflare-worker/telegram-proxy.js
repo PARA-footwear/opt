@@ -1,14 +1,11 @@
 /**
  * Cloudflare Worker: безпечний проксі для Telegram-сповіщень BRAXTON.OPT
+ * Підтримує як текстові сповіщення (sendMessage), так і фото зведеної таблиці замовлення (sendPhoto).
  *
- * Як розгорнути за 2 хвилини (безкоштовно):
- * 1. Перейдіть на https://dash.cloudflare.com -> Workers & Pages -> Create Worker.
- * 2. Вставте цей код і натисніть Deploy.
- * 3. У налаштуваннях воркера (Settings -> Variables and Secrets) додайте 2 секрети:
- *    - TELEGRAM_BOT_TOKEN (новий токен від @BotFather)
- *    - TELEGRAM_CHAT_ID   (ваш Telegram chat_id)
- * 4. Скопіюйте URL воркера (наприклад, https://braxton-tg.yourname.workers.dev)
- *    і вставте його в Адмін-панель -> Налаштування -> Telegram Webhook URL.
+ * Як оновити в Cloudflare:
+ * 1. Відкрийте ваш воркер -> Edit code.
+ * 2. Замініть увесь код на цей і натисніть Deploy.
+ * 3. Секрети TELEGRAM_BOT_TOKEN та TELEGRAM_CHAT_ID вже збережені, чіпати їх не потрібно.
  */
 
 export default {
@@ -28,7 +25,37 @@ export default {
     }
 
     try {
-      const { text, parse_mode = 'Markdown' } = await request.json();
+      const body = await request.json();
+      const { photoBase64, caption, text, parse_mode = 'Markdown' } = body;
+
+      // 1. Send order size-matrix image via sendPhoto
+      if (photoBase64 && typeof photoBase64 === 'string') {
+        const binaryStr = atob(photoBase64);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) {
+          bytes[i] = binaryStr.charCodeAt(i);
+        }
+
+        const form = new FormData();
+        form.append('chat_id', env.TELEGRAM_CHAT_ID);
+        form.append('photo', new Blob([bytes], { type: 'image/png' }), 'order-table.png');
+        if (caption && typeof caption === 'string') {
+          form.append('caption', caption.slice(0, 1024));
+          form.append('parse_mode', parse_mode);
+        }
+
+        const tgRes = await fetch(
+          `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendPhoto`,
+          { method: 'POST', body: form }
+        );
+        const data = await tgRes.json();
+        return new Response(JSON.stringify({ ok: tgRes.ok, result: data }), {
+          status: tgRes.ok ? 200 : 502,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      // 2. Fallback / standard text message via sendMessage
       if (!text || typeof text !== 'string' || text.length > 4096) {
         return new Response(JSON.stringify({ error: 'Invalid text' }), {
           status: 400,

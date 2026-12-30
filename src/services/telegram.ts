@@ -28,6 +28,190 @@ async function sendChunkedMessage(webhookUrl: string, messages: string[]): Promi
   return allOk;
 }
 
+/**
+ * Renders the order size-matrix ("Зведена таблиця по моделях") onto an offscreen Retina canvas
+ * and returns a base64 PNG (without data URL prefix) for Telegram sendPhoto.
+ */
+function renderOrderMatrixPngBase64(params: {
+  orderNumber: string;
+  items: CartItem[];
+  totalPairs: number;
+}): string | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const byModel = new Map<string, Record<string, number>>();
+    const extraSizes = new Set<string>();
+    let has39 = false;
+
+    for (const item of params.items) {
+      const name = item.name || 'Модель';
+      const sz = String(item.size || '').trim();
+      const qty = Number(item.quantity) || 0;
+      if (qty <= 0) continue;
+      if (!byModel.has(name)) byModel.set(name, {});
+      const row = byModel.get(name)!;
+      if (sz) {
+        row[sz] = (row[sz] || 0) + qty;
+        if (sz === '39') has39 = true;
+        if (!['39', '40', '41', '42', '43', '44', '45', '46'].includes(sz)) {
+          extraSizes.add(sz);
+        }
+      }
+    }
+
+    const baseSizes = has39
+      ? ['39', '40', '41', '42', '43', '44', '45', '46']
+      : ['40', '41', '42', '43', '44', '45', '46'];
+    const sizes = [...baseSizes, ...Array.from(extraSizes)].sort((a, b) => Number(a) - Number(b));
+    const models = Array.from(byModel.keys()).sort((a, b) => a.localeCompare(b, 'uk'));
+    if (models.length === 0) return null;
+
+    // Layout measurements
+    const padX = 36;
+    const padY = 30;
+    const headerBlockH = 66;
+    const colHeaderH = 34;
+    const rowH = 44;
+    const cellW = 64;
+    const gapBeforeTotal = 16;
+    const totalColW = 92;
+
+    // Measure longest model name
+    const measureCanvas = document.createElement('canvas');
+    const mCtx = measureCanvas.getContext('2d');
+    let labelColW = 130;
+    if (mCtx) {
+      mCtx.font = '700 16px Inter, system-ui, -apple-system, sans-serif';
+      for (const m of models) {
+        const w = mCtx.measureText(m).width + 28;
+        if (w > labelColW) labelColW = Math.min(260, Math.ceil(w));
+      }
+    }
+
+    const tableX = padX + labelColW;
+    const totalColX = tableX + sizes.length * cellW + gapBeforeTotal;
+    const width = totalColX + totalColW + padX;
+    const height = padY + headerBlockH + colHeaderH + models.length * rowH + rowH + padY;
+
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.scale(scale, scale);
+
+    // White background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    // Title
+    ctx.fillStyle = '#111827';
+    ctx.font = '800 20px Inter, system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('Зведена таблиця по моделях', padX, padY);
+
+    // Order number badge on top right
+    if (params.orderNumber) {
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '700 14px Inter, system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`#${params.orderNumber}`, width - padX, padY + 4);
+    }
+
+    // Subtitle: Моделей: X • Всього пар: Y
+    ctx.textAlign = 'left';
+    const subY = padY + 30;
+    ctx.font = '500 14px Inter, system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#6b7280';
+    let cursorX = padX;
+    const drawSegment = (text: string, color: string, weight = '500') => {
+      ctx.font = `${weight} 14px Inter, system-ui, -apple-system, sans-serif`;
+      ctx.fillStyle = color;
+      ctx.fillText(text, cursorX, subY);
+      cursorX += ctx.measureText(text).width;
+    };
+    drawSegment('Моделей: ', '#6b7280', '500');
+    drawSegment(String(models.length), '#111827', '800');
+    drawSegment('  •  Всього пар: ', '#6b7280', '500');
+    drawSegment(String(params.totalPairs), '#059669', '800');
+
+    // Column headers (sizes + Разом)
+    const headerY = padY + headerBlockH;
+    ctx.fillStyle = '#111827';
+    ctx.font = '700 15px Inter, system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    sizes.forEach((sz, idx) => {
+      ctx.fillText(sz, tableX + idx * cellW + cellW / 2, headerY + colHeaderH / 2);
+    });
+    ctx.fillText('Разом', totalColX + totalColW / 2, headerY + colHeaderH / 2);
+
+    // Model rows
+    const gridTop = headerY + colHeaderH;
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.25;
+
+    models.forEach((modelName, rowIdx) => {
+      const y = gridTop + rowIdx * rowH;
+      const counts = byModel.get(modelName)!;
+      const rowTotal = Object.values(counts).reduce((s, q) => s + q, 0);
+
+      // Model name (right-aligned)
+      ctx.fillStyle = '#111827';
+      ctx.font = '700 16px Inter, system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(modelName, tableX - 18, y + rowH / 2);
+
+      // Size cells
+      ctx.font = '600 16px Inter, system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      sizes.forEach((sz, colIdx) => {
+        const x = tableX + colIdx * cellW;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y, cellW, rowH);
+        ctx.strokeRect(x, y, cellW, rowH);
+        const qty = counts[sz] || 0;
+        if (qty > 0) {
+          ctx.fillStyle = '#111827';
+          ctx.fillText(String(qty), x + cellW / 2, y + rowH / 2);
+        }
+      });
+
+      // Row total cell
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(totalColX, y, totalColW, rowH);
+      ctx.strokeRect(totalColX, y, totalColW, rowH);
+      ctx.fillStyle = '#111827';
+      ctx.font = '700 16px Inter, system-ui, -apple-system, sans-serif';
+      ctx.fillText(String(rowTotal), totalColX + totalColW / 2, y + rowH / 2);
+    });
+
+    // Bottom "Всього" row
+    const totalRowY = gridTop + models.length * rowH;
+    ctx.fillStyle = '#111827';
+    ctx.font = '800 16px Inter, system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('Всього', totalColX - 16, totalRowY + rowH / 2);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(totalColX, totalRowY, totalColW, rowH);
+    ctx.strokeRect(totalColX, totalRowY, totalColW, rowH);
+    ctx.fillStyle = '#059669';
+    ctx.font = '800 17px Inter, system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(params.totalPairs), totalColX + totalColW / 2, totalRowY + rowH / 2);
+
+    const dataUrl = canvas.toDataURL('image/png');
+    return dataUrl.replace(/^data:image\/png;base64,/, '');
+  } catch (err) {
+    console.error('Failed to render order matrix PNG:', err);
+    return null;
+  }
+}
+
 export async function notifyNewOrder(params: {
   webhookUrl?: string;
   orderNumber: string;
@@ -40,13 +224,7 @@ export async function notifyNewOrder(params: {
   const url = resolveWebhookUrl(params.webhookUrl);
   if (!url) return false;
 
-  const groupedByProduct = params.items.reduce((acc, item) => {
-    if (!acc[item.name]) acc[item.name] = [];
-    acc[item.name].push(item);
-    return acc;
-  }, {} as Record<string, CartItem[]>);
-
-  const header = [
+  const caption = [
     `🛍️ *Нове замовлення #${params.orderNumber}*`,
     `👤 *Клієнт:* ${params.customer.name}`,
     `📞 *Телефон:* ${params.customer.phone}`,
@@ -54,41 +232,55 @@ export async function notifyNewOrder(params: {
     `🚚 *Доставка:* ${params.customer.delivery}`,
     params.customer.comment ? `💬 *Коментар:* ${params.customer.comment}` : null,
     '',
-    '📦 *Товари:*',
+    `📦 *Всього пар:* ${params.totalPairs}`,
+    `💰 *Разом:* $${params.total} (${params.totalUAH})`,
   ]
     .filter((line) => line !== null)
     .join('\n');
 
-  const productSections = Object.entries(groupedByProduct).map(([name, productItems]) => {
-    const productTotalPairs = productItems.reduce((sum, item) => sum + item.quantity, 0);
-    const itemsList = productItems
-      .map(
-        (item) =>
-          `  • ${item.type === 'pack' ? 'Ростовка' : `${item.size}`}: ${item.quantity} ${
-            item.type === 'pack' ? 'ящ' : 'пар'
-          } × $${item.price}`
-      )
-      .join('\n');
-    return `👟 *${name}*\n${itemsList}\n📊 *Всього по моделі:* ${productTotalPairs} пар\n────────────────`;
+  // Fallback text in case Cloudflare Worker hasn't been updated to sendPhoto yet
+  const groupedByProduct = params.items.reduce((acc, item) => {
+    if (!acc[item.name]) acc[item.name] = [];
+    acc[item.name].push(item);
+    return acc;
+  }, {} as Record<string, CartItem[]>);
+
+  const fallbackList = Object.entries(groupedByProduct)
+    .map(([name, productItems]) => {
+      const sizesStr = productItems.map((i) => `${i.size}(${i.quantity})`).join(', ');
+      const qty = productItems.reduce((s, i) => s + i.quantity, 0);
+      return `• *${name}*: ${sizesStr} — ${qty} пар`;
+    })
+    .join('\n');
+
+  const fallbackText = `${caption}\n\n${fallbackList}`;
+
+  const photoBase64 = renderOrderMatrixPngBase64({
+    orderNumber: params.orderNumber,
+    items: params.items,
+    totalPairs: params.totalPairs,
   });
 
-  const footer = `\n📦 *Загальна кількість:* ${params.totalPairs} пар\n💰 *Разом:* $${params.total} (${params.totalUAH})`;
-
-  const MAX_LENGTH = 3900;
-  let current = header;
-  const chunks: string[] = [];
-
-  for (const section of productSections) {
-    if ((current + '\n' + section).length > MAX_LENGTH) {
-      chunks.push(current);
-      current = section;
-    } else {
-      current += '\n' + section;
+  if (photoBase64) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          photoBase64,
+          caption,
+          text: fallbackText,
+          parse_mode: 'Markdown',
+        }),
+      });
+      if (res.ok) return true;
+      console.error('Telegram photo webhook returned non-OK:', res.status);
+    } catch (err) {
+      console.error('Telegram photo webhook error:', err);
     }
   }
-  chunks.push(current + footer);
 
-  return sendChunkedMessage(url, chunks);
+  return sendChunkedMessage(url, [fallbackText]);
 }
 
 export async function notifyAccessRequest(params: {
