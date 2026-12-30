@@ -2,10 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Package, Copy, Truck, ChevronRight, Lock, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/src/lib/utils';
 import { db, collection, query, where, orderBy, onSnapshot } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/SettingsContext';
-import { ORDER_STATUS_LABELS, type CartItem, type Order } from '../types';
+import { ORDER_STATUS_LABELS, type CartItem, type Order, type OrderStatus } from '../types';
+
+const STATUS_BADGE: Record<OrderStatus, string> = {
+  pending: 'bg-amber-100 text-amber-800',
+  confirmed: 'bg-blue-100 text-blue-800',
+  shipped: 'bg-purple-100 text-purple-800',
+  completed: 'bg-green-100 text-green-800',
+  cancelled: 'bg-red-100 text-red-700',
+};
 
 export const ClientOrders = ({
   onRepeatOrder,
@@ -40,6 +49,7 @@ export const ClientOrders = ({
       },
       (err) => {
         console.warn('Orders query error (may need composite index):', err.message);
+        // Fallback without orderBy if Firestore composite index isn't created yet
         const fallbackQ = query(collection(db, 'orders'), where('customer.uid', '==', user.uid));
         fallbackUnsub = onSnapshot(
           fallbackQ,
@@ -63,19 +73,17 @@ export const ClientOrders = ({
 
   if (!user || !canViewPrices) {
     return (
-      <div className="max-w-lg mx-auto px-4 py-24 text-center space-y-5">
-        <div className="w-12 h-12 mx-auto bg-[#F3F3F1] border border-[#E5E5E2] flex items-center justify-center">
-          <Lock className="w-5 h-5 text-[#111111]" strokeWidth={1.5} />
+      <div className="max-w-xl mx-auto px-4 py-24 text-center">
+        <div className="bg-gray-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+          <Lock className="w-8 h-8 text-gray-500" />
         </div>
-        <h2 className="font-display text-2xl font-medium text-[#111111]">Історія замовлень</h2>
-        <p className="text-sm text-[#6E6E6B]">
-          Увійдіть у схвалений акаунт, щоб переглянути свої замовлення.
-        </p>
+        <h2 className="text-2xl font-bold text-gray-900">Історія замовлень</h2>
+        <p className="text-gray-500 mt-2 mb-8">Увійдіть в схвалений акаунт, щоб переглянути свої замовлення.</p>
         <button
           onClick={() => openAccessModal('login')}
-          className="inline-flex items-center gap-2 bg-[#111111] hover:bg-[#2A2A28] text-white px-7 py-3.5 text-xs uppercase tracking-[0.08em] font-medium transition-colors"
+          className="inline-flex items-center gap-2 bg-black text-white px-8 py-4 rounded-2xl font-bold hover:bg-gray-800 transition-all"
         >
-          Увійти <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
+          Увійти <ChevronRight className="w-4 h-4" />
         </button>
       </div>
     );
@@ -84,50 +92,40 @@ export const ClientOrders = ({
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="w-6 h-6 border border-[#E5E5E2] border-t-[#111111] rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-black border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-      <div className="flex items-end justify-between border-b border-[#E5E5E2] pb-5 mb-8">
+    <div className="max-w-4xl mx-auto px-4 py-8 md:py-12">
+      <div className="flex items-center justify-between mb-8">
         <div>
-          <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E6E6B]">
-            Особистий кабінет
-          </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-medium text-[#111111] mt-1">
-            Мої замовлення
-          </h1>
+          <h1 className="text-3xl font-bold text-gray-900">Мої замовлення</h1>
+          <p className="text-sm text-gray-500 mt-1">Історія заявок, статуси та номери ТТН</p>
         </div>
         <Link
           to="/"
-          className="px-4 py-2 border border-[#E5E5E2] hover:border-[#111111] text-xs uppercase tracking-[0.08em] font-medium text-[#111111] transition-colors"
+          className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 rounded-xl text-sm font-bold text-gray-900 transition-colors"
         >
           До каталогу
         </Link>
       </div>
 
       {orders.length === 0 ? (
-        <div className="bg-[#F3F3F1] border border-[#E5E5E2] p-14 text-center space-y-3">
-          <Package className="w-7 h-7 text-[#6E6E6B] mx-auto" strokeWidth={1.5} />
-          <p className="font-display text-base font-medium text-[#111111]">
-            У вас ще немає замовлень
-          </p>
-          <p className="text-xs text-[#6E6E6B]">
-            Виберіть моделі в каталозі та оформіть першу заявку.
-          </p>
-          <div className="pt-2">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 bg-[#111111] text-white px-6 py-3 text-xs uppercase tracking-[0.08em] font-medium hover:bg-[#2A2A28] transition-colors"
-            >
-              Перейти в каталог
-            </Link>
-          </div>
+        <div className="bg-gray-50 rounded-3xl p-12 text-center">
+          <Package className="w-10 h-10 text-gray-300 mx-auto mb-4" />
+          <p className="font-bold text-gray-700">У вас ще немає замовлень</p>
+          <p className="text-sm text-gray-400 mt-1 mb-6">Виберіть моделі в каталозі та оформіть перше замовлення.</p>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 bg-black text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-gray-800 transition-colors"
+          >
+            Перейти в каталог
+          </Link>
         </div>
       ) : (
-        <div className="divide-y divide-[#E5E5E2] border-y border-[#E5E5E2]">
+        <div className="space-y-4">
           {orders.map((order) => {
             const totalPairs =
               order.totalPairs || order.items.reduce((sum, i) => sum + i.quantity, 0);
@@ -142,64 +140,70 @@ export const ClientOrders = ({
               : '';
 
             return (
-              <div key={order.id} className="py-6 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              <div
+                key={order.id}
+                className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100">
                   <div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-display text-base font-medium text-[#111111] tabular-nums">
-                        {order.orderNumber ? `#${order.orderNumber}` : 'Замовлення'}
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-gray-900">
+                        {order.orderNumber ? `#${order.orderNumber}` : `Замовлення`}
                       </span>
-                      <span className="px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] font-medium border border-[#E5E5E2] bg-[#F3F3F1] text-[#111111]">
+                      <span
+                        className={cn(
+                          'px-2.5 py-0.5 rounded-full text-[11px] font-bold',
+                          STATUS_BADGE[order.status] || 'bg-gray-100 text-gray-700'
+                        )}
+                      >
                         {ORDER_STATUS_LABELS[order.status] || order.status}
                       </span>
                     </div>
-                    <p className="text-xs text-[#6E6E6B] mt-1 tabular-nums">{dateStr}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{dateStr}</p>
                   </div>
 
-                  <div className="text-right tabular-nums">
-                    <div className="font-display text-lg font-medium text-[#111111]">
-                      ${order.total}
-                    </div>
-                    <div className="text-xs text-[#6E6E6B]">
+                  <div className="text-right">
+                    <div className="text-lg font-black text-gray-900">${order.total}</div>
+                    <div className="text-xs text-gray-400">
                       {formatUAH(order.total)} • {totalPairs} пар
                     </div>
                   </div>
                 </div>
 
                 {order.ttn && (
-                  <div className="flex items-center justify-between bg-[#F3F3F1] border border-[#E5E5E2] px-4 py-2.5">
-                    <div className="flex items-center gap-2 text-xs text-[#111111] tabular-nums">
-                      <Truck className="w-4 h-4 text-[#6E6E6B]" strokeWidth={1.5} />
-                      <span className="uppercase tracking-[0.06em] text-[#6E6E6B]">ТТН:</span>
-                      <span className="font-medium tracking-wide">{order.ttn}</span>
+                  <div className="flex items-center justify-between bg-purple-50 border border-purple-100 px-4 py-2.5 rounded-2xl">
+                    <div className="flex items-center gap-2 text-sm text-purple-900">
+                      <Truck className="w-4 h-4 text-purple-600" />
+                      <span className="font-medium">ТТН:</span>
+                      <span className="font-black tracking-wide">{order.ttn}</span>
                     </div>
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(order.ttn || '');
                         toast.success('ТТН скопійовано');
                       }}
-                      className="p-1 text-[#6E6E6B] hover:text-[#111111] transition-colors"
+                      className="p-1.5 hover:bg-purple-100 rounded-lg text-purple-700 transition-colors"
                       title="Скопіювати ТТН"
                     >
-                      <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <Copy className="w-4 h-4" />
                     </button>
                   </div>
                 )}
 
-                <div className="space-y-1.5 text-xs tabular-nums">
+                <div className="space-y-1.5 text-sm">
                   {order.items.map((item, idx) => (
-                    <div key={idx} className="flex justify-between text-[#111111]">
+                    <div key={idx} className="flex justify-between text-gray-700">
                       <span>
-                        {item.name}{' '}
-                        <span className="text-[#6E6E6B]">(р. {item.size})</span> × {item.quantity}
+                        {item.name} <span className="text-gray-400">({item.size})</span> ×{' '}
+                        {item.quantity}
                       </span>
-                      <span className="font-medium">${item.price * item.quantity}</span>
+                      <span className="font-bold">${item.price * item.quantity}</span>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  <div className="text-xs text-[#6E6E6B]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-50">
+                  <div className="text-xs text-gray-400">
                     Доставка: {order.customer.city}, {order.customer.delivery}
                   </div>
                   {onRepeatOrder && order.items?.length > 0 && (
@@ -207,12 +211,12 @@ export const ClientOrders = ({
                       type="button"
                       onClick={() => {
                         onRepeatOrder(order.items);
-                        toast.success('Товари з замовлення додано в заявку');
+                        toast.success('Товари з замовлення додано в кошик');
                         navigate('/cart');
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#111111] hover:bg-[#111111] hover:text-white text-[#111111] text-[11px] uppercase tracking-[0.06em] font-medium transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <RotateCcw className="w-3.5 h-3.5" />
                       Повторити замовлення
                     </button>
                   )}

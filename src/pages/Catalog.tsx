@@ -3,11 +3,17 @@ import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import {
   Search,
+  Lock,
+  Clock,
+  Send,
+  MessageCircle,
   X,
   LayoutGrid,
   Table2,
   FileDown,
-  ArrowDownRight,
+  Truck,
+  ShieldCheck,
+  Layers,
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import {
@@ -26,6 +32,7 @@ import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
 import { QuickOrderTable } from '../components/QuickOrderTable';
 import { openPrintablePriceList } from '../lib/printTemplates';
+import { getEffectivePrice } from '../lib/pricing';
 
 export const Catalog = ({
   onAddToCart,
@@ -34,7 +41,7 @@ export const Catalog = ({
   onAddToCart: (item: CartItem) => void;
   cartItems: CartItem[];
 }) => {
-  const { user, canViewPrices, isAccessExpired, openAccessModal } = useAuth();
+  const { user, canViewPrices, isAccessExpired, vipDiscount, openAccessModal } = useAuth();
   const { settings, rate, getTelegramUrl, getViberUrl } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -49,7 +56,17 @@ export const Catalog = ({
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [pdfMarkup, setPdfMarkup] = useState<number>(0);
-  const [termsOpen, setTermsOpen] = useState(false);
+
+  // Handle ?invite=CODE in URL
+  useEffect(() => {
+    const invite = searchParams.get('invite');
+    if (invite && !canViewPrices) {
+      openAccessModal('register', invite);
+      const next = new URLSearchParams(searchParams);
+      next.delete('invite');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, canViewPrices, openAccessModal, setSearchParams]);
 
   // Handle ?product=ID in URL (direct shareable product link)
   useEffect(() => {
@@ -142,10 +159,6 @@ export const Catalog = ({
   );
 
   const inStockCount = useMemo(() => products.filter((p) => p.inStock).length, [products]);
-  const heroProduct = useMemo(
-    () => products.find((p) => p.inStock && p.images.length > 0) || products[0] || null,
-    [products]
-  );
 
   const filteredProducts = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -188,8 +201,12 @@ export const Catalog = ({
   };
 
   const handleExportPdf = () => {
+    const listForPdf = filteredProducts.map((p) => ({
+      ...p,
+      price: getEffectivePrice(p.price, vipDiscount),
+    }));
     openPrintablePriceList({
-      products: filteredProducts,
+      products: listForPdf,
       rate,
       showPrices: canViewPrices,
       markupPercent: pdfMarkup,
@@ -201,312 +218,259 @@ export const Catalog = ({
     setPdfModalOpen(false);
   };
 
-  const scrollToCatalog = () => {
-    document.getElementById('catalog-section')?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   const tgUrl = getTelegramUrl('Добрий день! Хочу отримати оптовий доступ до каталогу BRAXTON.OPT.');
   const viberUrl = getViberUrl();
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-6 h-6 border border-[#E5E5E2] border-t-[#111111] rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-zinc-900 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-      {/* Editorial Minimalist Hero */}
-      <section className="py-10 sm:py-14 lg:py-16 grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        <div className="lg:col-span-6 space-y-6">
-          <div className="text-[11px] uppercase tracking-[0.12em] font-medium text-[#6E6E6B] tabular-nums">
-            {!canViewPrices && user
-              ? isAccessExpired
-                ? 'ТЕРМІН ДОСТУПУ ЗАВЕРШИВСЯ'
-                : 'ЗАЯВКА НА ПЕРЕВІРЦІ'
-              : `B2B ОПТОВИЙ ШОУРУМ • ${inStockCount} МОДЕЛЕЙ`}
-          </div>
+    <div className="max-w-7xl mx-auto px-4 py-5 md:py-8 space-y-6">
+      {/* Guest / Pending Editorial B2B Showroom Hero */}
+      {!canViewPrices ? (
+        <div className="relative overflow-hidden rounded-[2rem] bg-zinc-950 text-white p-6 sm:p-8 md:p-10 shadow-2xl shadow-zinc-950/15">
+          <div className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+          <div className="absolute -left-24 -bottom-24 w-72 h-72 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
 
-          <h1 className="font-display text-3xl sm:text-5xl font-medium tracking-[-0.03em] leading-[1.08] text-[#111111] max-w-xl">
-            {!canViewPrices && user
-              ? isAccessExpired
-                ? 'Продовжіть оптовий доступ у менеджера'
-                : 'Заявку отримано — очікуйте підтвердження'
-              : settings.heroTitle || 'Оптовий шоурум шкіряного взуття'}
-          </h1>
-
-          <p className="text-sm sm:text-base text-[#6E6E6B] leading-relaxed max-w-md">
-            {!canViewPrices && user
-              ? 'Наш менеджер зателефонує вам для підтвердження та відкриє оптові ціни. Ви можете переглядати моделі вже зараз.'
-              : settings.heroSubtitle ||
-                'Виготовлення під замовлення 1–2 тижні. Опт поштучно та ростовками напряму з виробництва.'}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-5 pt-2">
-            {canViewPrices ? (
-              <button
-                type="button"
-                onClick={scrollToCatalog}
-                className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#111111] hover:bg-[#2A2A28] text-white text-xs uppercase tracking-[0.08em] font-medium transition-colors"
-              >
-                <span>Дивитись каталог</span>
-                <ArrowDownRight className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => openAccessModal('register')}
-                className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#111111] hover:bg-[#2A2A28] text-white text-xs uppercase tracking-[0.08em] font-medium transition-colors"
-              >
-                <span>{user ? 'Статус заявки' : 'Відкрити оптові ціни'}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setTermsOpen((v) => !v)}
-              className="text-xs uppercase tracking-[0.08em] font-medium text-[#111111] border-b border-[#111111] pb-0.5 hover:text-[#6E6E6B] hover:border-[#6E6E6B] transition-colors"
-            >
-              Умови опту
-            </button>
-
-            {canViewPrices && (
-              <button
-                type="button"
-                onClick={() => setPdfModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.08em] font-medium text-[#6E6E6B] hover:text-[#111111] transition-colors"
-              >
-                <FileDown className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>PDF-прайс</span>
-              </button>
-            )}
-          </div>
-
-          {termsOpen && (
-            <div className="border-t border-[#E5E5E2] pt-4 mt-4 grid sm:grid-cols-3 gap-4 text-xs text-[#6E6E6B]">
-              <div>
-                <div className="text-[#111111] font-medium uppercase tracking-[0.06em] mb-1">
-                  Виробництво
-                </div>
-                Виготовлення під замовлення 1–2 тижні.
-              </div>
-              <div>
-                <div className="text-[#111111] font-medium uppercase tracking-[0.06em] mb-1">
-                  Замовлення
-                </div>
-                Поштучно будь-які розміри або ростовками.
-              </div>
-              <div>
-                <div className="text-[#111111] font-medium uppercase tracking-[0.06em] mb-1">
-                  Доступ до цін
-                </div>
-                Закритий прайс виключно для оптових партнерів.
-                {(tgUrl || viberUrl) && (
-                  <div className="flex gap-3 mt-1.5">
-                    {tgUrl && (
-                      <a
-                        href={tgUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#111111] underline underline-offset-2"
-                      >
-                        Telegram
-                      </a>
-                    )}
-                    {viberUrl && (
-                      <a
-                        href={viberUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#111111] underline underline-offset-2"
-                      >
-                        Viber
-                      </a>
-                    )}
-                  </div>
+          <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-3.5 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-[11px] font-bold uppercase tracking-widest text-emerald-300">
+                {user ? (
+                  <>
+                    <Clock className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{isAccessExpired ? 'Доступ завершився' : 'Заявка на перевірці'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>B2B Showroom • {inStockCount} моделей в наявності</span>
+                  </>
                 )}
+              </div>
+
+              <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-[1.1]">
+                {user
+                  ? isAccessExpired
+                    ? 'Термін доступу завершився — продовжіть у менеджера'
+                    : 'Ваша заявка отримана! Ціни відкриються одразу після підтвердження'
+                  : settings.heroTitle || 'Закритий оптовий шоурум взуття'}
+              </h1>
+
+              <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
+                {user
+                  ? 'Наш менеджер зателефонує вам для підтвердження та відкриє доступ. Якщо потрібно швидше — напишіть у Telegram або Viber.'
+                  : settings.heroSubtitle || settings.wholesaleNotice}
+              </p>
+
+              <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold text-zinc-300">
+                <span className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
+                  <Truck className="w-3.5 h-3.5 text-emerald-400" />
+                  Виготовлення 1–2 тижні
+                </span>
+                <span className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
+                  <Layers className="w-3.5 h-3.5 text-emerald-400" />
+                  Поштучно та ростовками
+                </span>
+                <span className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  Захист оптових цін від роздрібу
+                </span>
               </div>
             </div>
-          )}
-        </div>
 
-        {/* Clean Studio Hero Image */}
-        <div className="lg:col-span-6">
-          <div
-            onClick={() => heroProduct && handleOpenProduct(heroProduct)}
-            className="bg-[#F3F3F1] aspect-square sm:aspect-[4/3] lg:aspect-[5/4] relative overflow-hidden cursor-pointer group border border-[#E5E5E2]"
-          >
-            {heroProduct?.images?.[0] ? (
-              <img
-                src={heroProduct.images[0]}
-                alt={heroProduct.name}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <span className="font-display text-2xl tracking-[-0.03em] text-[#6E6E6B]">
-                  BRAXTON.OPT
-                </span>
-              </div>
-            )}
-            {heroProduct && (
-              <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] uppercase tracking-[0.08em] text-[#111111]">
-                <span className="bg-white/90 px-2 py-0.5 border border-[#E5E5E2]">
-                  {heroProduct.name}
-                </span>
-                <span className="bg-white/90 px-2 py-0.5 border border-[#E5E5E2] text-[#6E6E6B]">
-                  {heroProduct.category}
-                </span>
-              </div>
-            )}
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 lg:w-64">
+              <button
+                onClick={() => openAccessModal('register')}
+                className="w-full px-6 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm transition-all shadow-lg shadow-emerald-500/20"
+              >
+                {user ? 'Статус заявки' : 'Відкрити оптові ціни'}
+              </button>
+
+              {!user && (
+                <button
+                  onClick={() => openAccessModal('login')}
+                  className="w-full px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-sm transition-all border border-white/10"
+                >
+                  Вже є акаунт? Увійти
+                </button>
+              )}
+
+              {(tgUrl || viberUrl) && (
+                <div className="grid grid-cols-2 gap-2">
+                  {tgUrl && (
+                    <a
+                      href={tgUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#229ED9]/20 hover:bg-[#229ED9]/30 text-sky-300 font-bold text-xs transition-colors"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Telegram
+                    </a>
+                  )}
+                  {viberUrl && (
+                    <a
+                      href={viberUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#7360F2]/25 hover:bg-[#7360F2]/35 text-violet-200 font-bold text-xs transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      Viber
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </section>
+      ) : (
+        /* Approved Partner Strip */
+        <div className="bg-zinc-950 text-white rounded-3xl px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-lg shadow-zinc-950/10">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="font-black tracking-tight text-sm text-white">
+              Оптовий кабінет
+            </span>
+            <span className="text-zinc-500">•</span>
+            <span className="text-zinc-300 font-semibold">
+              Курс: <strong className="text-white">{rate.toFixed(2)} грн/$</strong>
+            </span>
+          </div>
 
-      {/* B2B Filter Terminal Bar */}
-      <section id="catalog-section" className="scroll-mt-20">
-        <div className="border-y border-[#E5E5E2] py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Left: Single-row horizontally scrollable categories & stock */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {['Всі', ...CATEGORIES].map((cat) => (
+          <button
+            type="button"
+            onClick={() => setPdfModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            <span>PDF-прайс</span>
+          </button>
+        </div>
+      )}
+
+      {/* Search, Filters & View Switcher */}
+      <div className="space-y-3">
+        <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Пошук моделі, артикулу, категорії..."
+              className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white border border-gray-200 focus:border-zinc-900 outline-none text-sm transition-all shadow-sm"
+            />
+            {searchTerm && (
               <button
-                key={cat}
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* View Mode Switcher */}
+            <div className="inline-flex bg-white border border-gray-200 p-1 rounded-xl shadow-sm">
+              <button
                 type="button"
-                onClick={() => setActiveCategory(cat)}
+                onClick={() => setViewMode('grid')}
                 className={cn(
-                  'px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors border',
-                  activeCategory === cat
-                    ? 'bg-[#111111] text-white border-[#111111]'
-                    : 'bg-white text-[#6E6E6B] border-transparent hover:border-[#E5E5E2] hover:text-[#111111]'
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
+                  viewMode === 'grid'
+                    ? 'bg-zinc-950 text-white shadow-sm'
+                    : 'text-gray-500 hover:text-black'
                 )}
               >
-                {cat}
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Вітрина</span>
               </button>
-            ))}
-
-            <span className="h-4 w-px bg-[#E5E5E2] mx-1 shrink-0" />
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
+                  viewMode === 'table'
+                    ? 'bg-zinc-950 text-white shadow-sm'
+                    : 'text-gray-500 hover:text-black'
+                )}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>Швидкий прайс</span>
+              </button>
+            </div>
 
             <button
               type="button"
               onClick={() => setOnlyInStock((v) => !v)}
               className={cn(
-                'px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors border',
+                'px-3.5 py-2 rounded-xl text-xs font-bold border transition-all shadow-sm',
                 onlyInStock
-                  ? 'bg-[#111111] text-white border-[#111111]'
-                  : 'bg-white text-[#6E6E6B] border-[#E5E5E2] hover:border-[#111111] hover:text-[#111111]'
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
               )}
             >
-              В наявності
+              Тільки в наявності
             </button>
-          </div>
 
-          {/* Right: Search, View mode, Counter, Sort */}
-          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3 shrink-0">
-            {/* Minimalist search */}
-            <div className="relative flex-1 sm:flex-none sm:w-48">
-              <Search
-                className="w-3.5 h-3.5 text-[#6E6E6B] absolute left-0 top-1/2 -translate-y-1/2"
-                strokeWidth={1.5}
-              />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Пошук моделі..."
-                className="w-full pl-5 pr-5 py-1 bg-transparent border-b border-[#D4D4D2] focus:border-[#111111] outline-none text-xs text-[#111111] placeholder:text-[#6E6E6B] transition-colors"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 text-[#6E6E6B] hover:text-[#111111]"
-                >
-                  <X className="w-3.5 h-3.5" strokeWidth={1.5} />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              {/* View Switcher */}
-              <div className="inline-flex border border-[#E5E5E2]">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('grid')}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition-colors',
-                    viewMode === 'grid'
-                      ? 'bg-[#111111] text-white'
-                      : 'bg-white text-[#6E6E6B] hover:text-[#111111]'
-                  )}
-                  title="Сітка"
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span className="hidden sm:inline">Вітрина</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition-colors border-l border-[#E5E5E2]',
-                    viewMode === 'table'
-                      ? 'bg-[#111111] text-white'
-                      : 'bg-white text-[#6E6E6B] hover:text-[#111111]'
-                  )}
-                  title="Швидкий прайс"
-                >
-                  <Table2 className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span className="hidden sm:inline">Прайс</span>
-                </button>
-              </div>
-
-              {canViewPrices && (
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as 'name' | 'price-asc' | 'price-desc')}
-                  className="text-xs text-[#111111] bg-transparent border-b border-[#D4D4D2] focus:border-[#111111] py-1 outline-none cursor-pointer"
-                >
-                  <option value="name">За назвою</option>
-                  <option value="price-asc">Ціна ↑</option>
-                  <option value="price-desc">Ціна ↓</option>
-                </select>
-              )}
-
-              <span className="text-xs text-[#6E6E6B] tabular-nums whitespace-nowrap">
-                {filteredProducts.length} мод.
-              </span>
-            </div>
+            {canViewPrices && (
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'name' | 'price-asc' | 'price-desc')}
+                className="px-3 py-2 rounded-xl text-xs font-bold bg-white border border-gray-200 outline-none focus:border-zinc-900 shadow-sm"
+              >
+                <option value="name">За назвою</option>
+                <option value="price-asc">Дешевші спочатку</option>
+                <option value="price-desc">Дорожчі спочатку</option>
+              </select>
+            )}
           </div>
         </div>
 
-        {/* Product Grid or Quick Order Table */}
-        <div className="pt-8 sm:pt-10">
-          {filteredProducts.length === 0 ? (
-            <div className="py-24 text-center border border-[#E5E5E2] bg-[#F3F3F1]">
-              <p className="font-display text-base font-medium text-[#111111]">
-                Моделей не знайдено
-              </p>
-              <p className="text-xs text-[#6E6E6B] mt-1">
-                Спробуйте змінити фільтри або пошуковий запит
-              </p>
-            </div>
-          ) : viewMode === 'table' ? (
-            <QuickOrderTable
-              products={filteredProducts}
-              onAddToCart={onAddToCart}
-              onOpenProduct={handleOpenProduct}
-            />
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-10 lg:gap-x-6 lg:gap-y-12">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} onOpen={handleOpenProduct} />
-              ))}
-            </div>
-          )}
+        {/* Categories */}
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {['Всі', ...CATEGORIES].map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setActiveCategory(cat)}
+              className={cn(
+                'px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition-all',
+                activeCategory === cat
+                  ? 'bg-zinc-950 text-white shadow-md shadow-zinc-950/15'
+                  : 'bg-white text-gray-600 border border-gray-200/80 hover:border-zinc-400'
+              )}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
-      </section>
+      </div>
+
+      {/* Product Grid or Quick Order Matrix Table */}
+      {filteredProducts.length === 0 ? (
+        <div className="py-20 text-center text-gray-400 bg-white rounded-3xl border border-gray-100">
+          <p className="font-bold text-gray-700">Нічого не знайдено</p>
+          <p className="text-sm mt-1">Спробуйте змінити фільтри або пошуковий запит</p>
+        </div>
+      ) : viewMode === 'table' ? (
+        <QuickOrderTable
+          products={filteredProducts}
+          onAddToCart={onAddToCart}
+          onOpenProduct={handleOpenProduct}
+        />
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+          {filteredProducts.map((product) => (
+            <ProductCard key={product.id} product={product} onOpen={handleOpenProduct} />
+          ))}
+        </div>
+      )}
 
       {/* Product Modal */}
       <AnimatePresence>
@@ -522,34 +486,25 @@ export const Catalog = ({
 
       {/* PDF Export Modal */}
       {pdfModalOpen && (
-        <div
-          className="fixed inset-0 z-[110] bg-black/50 flex items-center justify-center p-4"
-          onClick={() => setPdfModalOpen(false)}
-        >
-          <div
-            className="bg-white border border-[#E5E5E2] max-w-md w-full p-6 space-y-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-[#E5E5E2] pb-3">
-              <h3 className="font-display font-medium text-base uppercase tracking-[0.04em] text-[#111111]">
-                Експорт PDF-прайсу
-              </h3>
+        <div className="fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-lg text-gray-900">Експорт PDF-прайсу</h3>
               <button
-                type="button"
                 onClick={() => setPdfModalOpen(false)}
-                className="p-1 text-[#6E6E6B] hover:text-[#111111]"
+                className="p-1.5 rounded-xl hover:bg-gray-100 text-gray-400"
               >
-                <X className="w-4 h-4" strokeWidth={1.5} />
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-[#6E6E6B] leading-relaxed tabular-nums">
-              Сформує каталог моделей у наявності (
-              {filteredProducts.filter((p) => p.inStock).length} шт.) з фото, розмірами та цінами.
-              За потреби додайте свою націнку.
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Сформує красивий каталог у наявності ({filteredProducts.filter((p) => p.inStock).length}{' '}
+              моделей) з фото, розмірами та цінами. Якщо ви формуєте каталог для своїх покупців —
+              можете одразу додати свою націнку.
             </p>
             <div className="space-y-1.5">
-              <label className="block text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
-                Націнка до цін (%, 0 = оптові ціни)
+              <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                Додати націнку до цін (%, 0 = оптові ціни)
               </label>
               <input
                 type="number"
@@ -557,23 +512,23 @@ export const Catalog = ({
                 max={300}
                 value={pdfMarkup}
                 onChange={(e) => setPdfMarkup(Math.max(0, Number(e.target.value)))}
-                className="w-full py-2 bg-transparent border-b border-[#D4D4D2] focus:border-[#111111] outline-none text-sm font-medium tabular-nums"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold"
               />
             </div>
-            <div className="flex gap-3 pt-2">
+            <div className="flex gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setPdfModalOpen(false)}
-                className="flex-1 py-3 border border-[#E5E5E2] hover:border-[#111111] text-xs uppercase tracking-[0.08em] font-medium text-[#111111] transition-colors"
+                className="flex-1 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-sm font-bold text-gray-700"
               >
                 Скасувати
               </button>
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="flex-1 py-3 bg-[#111111] hover:bg-[#2A2A28] text-xs uppercase tracking-[0.08em] font-medium text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+                className="flex-1 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-sm font-bold text-white inline-flex items-center justify-center gap-1.5"
               >
-                <FileDown className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <FileDown className="w-4 h-4" />
                 Відкрити PDF
               </button>
             </div>
