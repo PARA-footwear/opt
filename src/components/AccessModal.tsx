@@ -34,7 +34,6 @@ import {
   signInWithEmailOrPhone,
   registerWithEmailAndPassword,
   resetPasswordByEmail,
-  signInWithGoogle,
   logout,
 } from '../firebase';
 import type { InviteCode, UserProfile } from '../types';
@@ -287,17 +286,6 @@ export const AccessModal = () => {
       } else {
         setFormError(`Не вдалося надіслати заявку (${err.code || err.message || 'error'}).`);
       }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setSubmitting(true);
-    try {
-      await signInWithGoogle();
-    } catch {
-      // handled inside signInWithGoogle
     } finally {
       setSubmitting(false);
     }
@@ -605,24 +593,6 @@ export const AccessModal = () => {
                       className="w-full bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50"
                     >
                       {submitting ? 'Входимо...' : 'Увійти'}
-                    </button>
-
-                    <div className="relative py-1">
-                      <div className="absolute inset-0 flex items-center">
-                        <div className="w-full border-t border-gray-100" />
-                      </div>
-                      <div className="relative flex justify-center text-[10px] uppercase tracking-widest">
-                        <span className="bg-white px-2 text-gray-400 font-bold">або</span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleGoogleSignIn}
-                      disabled={submitting}
-                      className="w-full py-3 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold text-xs transition-colors flex items-center justify-center gap-2"
-                    >
-                      <span>Увійти через Google (для адміністратора)</span>
                     </button>
                   </form>
                   )
