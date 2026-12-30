@@ -31,6 +31,7 @@ import {
   Save,
   Copy,
   FileSpreadsheet,
+  Flame,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -66,6 +67,7 @@ import { lastPresetToSizeChart } from '../../lib/lastPresets';
 import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
 import { ExcelBulkImportModal } from './ExcelBulkImportModal';
 import { CostSyncModal } from './CostSyncModal';
+import { HitsOrderModal } from './HitsOrderModal';
 
 interface SortableImageProps {
   key?: React.Key;
@@ -185,6 +187,7 @@ export const AdminProductsTab = () => {
   const [bulkMode, setBulkMode] = useState(false);
   const [excelImportOpen, setExcelImportOpen] = useState(false);
   const [costSyncOpen, setCostSyncOpen] = useState(false);
+  const [hitsOrderOpen, setHitsOrderOpen] = useState(false);
   const [bulkDrafts, setBulkDrafts] = useState<Record<string, BulkDraft>>({});
   const [savingBulk, setSavingBulk] = useState(false);
   const [restoredDraftsChecked, setRestoredDraftsChecked] = useState(false);
@@ -218,6 +221,7 @@ export const AdminProductsTab = () => {
               images: Array.isArray(data.images) ? data.images : [],
               description: data.description || '',
               badge: (data.badge as ProductBadge) || 'none',
+              sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : undefined,
               season: data.season || '',
               material: data.material || '',
               sole: data.sole || '',
@@ -1536,6 +1540,15 @@ export const AdminProductsTab = () => {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
+                    onClick={() => setHitsOrderOpen(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-bold tabular-nums"
+                    title="Налаштувати порядок хітів на вітрині"
+                  >
+                    <Flame className="w-3.5 h-3.5 text-amber-500" />
+                    Хіти ({products.filter((p) => p.badge === 'hit').length})
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleExportCsv}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold"
                     title="Експорт CSV"
@@ -1581,6 +1594,15 @@ export const AdminProductsTab = () => {
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
                     Оновити ціни (Расход)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHitsOrderOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition-colors tabular-nums"
+                    title="Налаштувати порядок хітів на вітрині (перетягуванням)"
+                  >
+                    <Flame className="w-3.5 h-3.5 text-amber-500" />
+                    Порядок хітів ({products.filter((p) => p.badge === 'hit').length})
                   </button>
                 </div>
 
@@ -1848,6 +1870,13 @@ export const AdminProductsTab = () => {
         <CostSyncModal
           products={products}
           onClose={() => setCostSyncOpen(false)}
+        />
+      )}
+
+      {hitsOrderOpen && (
+        <HitsOrderModal
+          products={products}
+          onClose={() => setHitsOrderOpen(false)}
         />
       )}
     </div>

@@ -117,6 +117,7 @@ export const Catalog = ({
             images: Array.isArray(data.images) ? data.images : [],
             description: data.description || '',
             badge: (data.badge as ProductBadge) || 'none',
+            sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : undefined,
             season: data.season || '',
             material: data.material || '',
             sole: data.sole || '',
@@ -226,6 +227,11 @@ export const Catalog = ({
       const aIsHit = a.badge === 'hit';
       const bIsHit = b.badge === 'hit';
       if (aIsHit !== bIsHit) return aIsHit ? -1 : 1;
+      if (aIsHit && bIsHit) {
+        const ao = typeof a.sortOrder === 'number' ? a.sortOrder : 999999;
+        const bo = typeof b.sortOrder === 'number' ? b.sortOrder : 999999;
+        if (ao !== bo) return ao - bo;
+      }
       if (canViewPrices && sortBy === 'price-asc') {
         return (a.price ?? 999999) - (b.price ?? 999999);
       }

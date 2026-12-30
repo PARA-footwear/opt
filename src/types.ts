@@ -20,6 +20,7 @@ export interface Product {
   images: string[];
   description?: string;
   badge?: ProductBadge;
+  sortOrder?: number; // Lower number = earlier on storefront (used for Hit ordering)
   season?: string;
   material?: string;
   sole?: string;
