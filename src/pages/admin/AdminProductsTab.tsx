@@ -188,6 +188,7 @@ export const AdminProductsTab = () => {
               badge: (data.badge as ProductBadge) || 'none',
               season: data.season || '',
               material: data.material || '',
+              sole: data.sole || '',
               color: data.color || '',
               lining: data.lining || '',
               legacyPrice: typeof data.price === 'number' ? data.price : undefined,

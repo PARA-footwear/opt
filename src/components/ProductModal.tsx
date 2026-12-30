@@ -407,7 +407,7 @@ export const ProductModal = ({
                 </div>
               )}
 
-              {(product.season || product.material || product.color || product.lining) && (
+              {(product.season || product.material || product.sole || product.color || product.lining) && (
                 <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 bg-gray-50 border border-gray-100 rounded-2xl p-3 text-xs">
                   {product.season && (
                     <div>
@@ -419,6 +419,12 @@ export const ProductModal = ({
                     <div>
                       <span className="text-zinc-400 font-medium">Матеріал: </span>
                       <span className="font-bold text-zinc-800">{product.material}</span>
+                    </div>
+                  )}
+                  {product.sole && (
+                    <div>
+                      <span className="text-zinc-400 font-medium">Підошва: </span>
+                      <span className="font-bold text-zinc-800">{product.sole}</span>
                     </div>
                   )}
                   {product.color && (

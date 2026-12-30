@@ -36,6 +36,7 @@ interface ParsedRow {
   sizeChart: Record<string, string>;
   season: string;
   material: string;
+  sole: string;
   color: string;
   lining: string;
   description: string;
@@ -43,6 +44,63 @@ interface ParsedRow {
   badge: ProductBadge;
   existingProduct?: Product;
   matchedFiles: File[];
+}
+
+function normalizeSeason(raw: string): string {
+  const v = normalizeKey(raw);
+  if (!v) return '';
+  if (v.includes('лето') || v.includes('літо')) return 'Літо';
+  if ((v.includes('осень') || v.includes('осінь') || v.includes('весна')) && v.includes('зима'))
+    return 'Демісезон';
+  if (v.includes('осень') || v.includes('осінь') || v.includes('весна')) return 'Весна-Осінь';
+  if (v.includes('зима')) return 'Зима';
+  if (v.includes('демі') || v.includes('деми')) return 'Демісезон';
+  return raw.trim();
+}
+
+function normalizeMaterial(raw: string): string {
+  const v = normalizeKey(raw);
+  if (!v) return '';
+  const hasLeather = v.includes('шкір') || v.includes('кож');
+  const hasSuede = v.includes('замш');
+  const hasNubuck = v.includes('нубук');
+  const hasMesh = v.includes('сітк') || v.includes('сетк') || v.includes('текстил');
+  if (hasMesh && (hasLeather || hasSuede || hasNubuck)) return 'Комбінований';
+  if (hasNubuck && (hasLeather || hasSuede)) return 'Комбінований';
+  if (hasLeather && hasSuede) return 'Шкіра + замша';
+  if (hasNubuck) return 'Нубук';
+  if (hasSuede) return 'Натуральна замша';
+  if (hasLeather) return 'Натуральна шкіра';
+  if (hasMesh) return 'Текстиль';
+  return raw.trim();
+}
+
+function normalizeColor(raw: string): string {
+  const v = normalizeKey(raw);
+  if (!v) return '';
+  if (v.includes('+')) return 'Комбінований';
+  if (v.includes('чорн') || v.includes('черн')) return 'Чорний';
+  if (v.includes('біл') || v.includes('бел')) return 'Білий';
+  if (v.includes('лат') || v.includes('пісоч') || v.includes('песоч') || v.includes('беж'))
+    return 'Бежевий';
+  if (v.includes('коричн')) return 'Коричневий';
+  if (v.includes('сір') || v.includes('сер') || v.includes('cір')) return 'Сірий';
+  if (v.includes('син')) return 'Синій';
+  if (v.includes('олив')) return 'Олива';
+  if (v.includes('хак') || v.includes('зелен')) return 'Хакі';
+  if (v.includes('борд')) return 'Бордовий';
+  return raw.trim();
+}
+
+function parsePriceValue(raw: string): number {
+  const text = String(raw || '').trim();
+  if (!text) return 0;
+  // Handle dual prices like "29.38 / 30.86" -> take the first valid number
+  const firstPart = text.split('/')[0].trim();
+  const m = firstPart.replace(',', '.').match(/\d+(?:\.\d+)?/);
+  if (!m) return 0;
+  const num = Number(m[0]);
+  return isNaN(num) || num < 0 ? 0 : Number(num.toFixed(2));
 }
 
 function normalizeKey(raw: string): string {
@@ -204,6 +262,8 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
   const [folderMap, setFolderMap] = useState<Record<string, FolderEntry>>({});
   const [excelFileName, setExcelFileName] = useState<string>('');
   const [rawExcelRows, setRawExcelRows] = useState<Record<string, unknown>[]>([]);
+  const [defaultCategory, setDefaultCategory] = useState<string>(CATEGORIES[1] || CATEGORIES[0]);
+  const [onlyWithPrice, setOnlyWithPrice] = useState(false);
   const [updateExistingPhotos, setUpdateExistingPhotos] = useState(false);
   const [skipWithoutPhotos, setSkipWithoutPhotos] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -246,29 +306,37 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         if (!name) return null;
 
         const categoryRaw = getColumnValue(row, ['категорія', 'категория', 'category']);
+        const existingProduct = existingByName.get(normalizeKey(name));
         const matchedCat =
           CATEGORIES.find((c) => normalizeKey(c) === normalizeKey(categoryRaw)) ||
           categoryRaw ||
-          CATEGORIES[0];
+          existingProduct?.category ||
+          defaultCategory;
 
         const priceRaw = getColumnValue(row, ['ціна', 'цена', 'price', 'price_usd', 'опт']);
-        const priceNum = Number(priceRaw.replace(',', '.').replace(/[^\d.]/g, ''));
-        const price = isNaN(priceNum) || priceNum < 0 ? 0 : priceNum;
+        const price = parsePriceValue(priceRaw);
 
-        const sizesRaw = getColumnValue(row, [
-          'розміри',
-          'размеры',
-          'sizes',
+        const sizeChartRaw = getColumnValue(row, [
+          'сетка',
+          'сітка',
           'розмірна сітка',
           'размерная сетка',
-          'сітка',
-          'сетка',
+          'sizechart',
         ]);
-        const { sizes, sizeChart } = parseSizesAndChart(sizesRaw, row);
+        const sizesRaw = getColumnValue(row, ['розміри', 'размеры', 'sizes']);
+        const fromChart = parseSizesAndChart(sizeChartRaw, row);
+        const fromSizes = parseSizesAndChart(sizesRaw, {});
+        const mergedSizes = Array.from(new Set([...fromChart.sizes, ...fromSizes.sizes])).sort(
+          (a, b) => Number(a) - Number(b)
+        );
+        const sizeChart = { ...fromSizes.sizeChart, ...fromChart.sizeChart };
 
-        const season = getColumnValue(row, ['сезон', 'season']);
-        const material = getColumnValue(row, ['матеріал', 'материал', 'верх', 'material']);
-        const color = getColumnValue(row, ['колір', 'цвет', 'color']);
+        const season = normalizeSeason(getColumnValue(row, ['сезон', 'season']));
+        const material = normalizeMaterial(
+          getColumnValue(row, ['матеріал', 'материал', 'верх', 'material'])
+        );
+        const sole = getColumnValue(row, ['підошва', 'подошва', 'sole']);
+        const color = normalizeColor(getColumnValue(row, ['колір', 'цвет', 'color']));
         const lining = getColumnValue(row, [
           'підкладка',
           'подкладка',
@@ -280,7 +348,6 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         const inStockRaw = getColumnValue(row, ['наявність', 'наличие', 'instock', 'статус']);
         const badgeRaw = getColumnValue(row, ['бейдж', 'badge']);
 
-        const existingProduct = existingByName.get(normalizeKey(name));
         const folderEntry = folderMap[normalizeKey(name)];
 
         return {
@@ -288,10 +355,12 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
           name,
           category: matchedCat,
           price,
-          sizes: sizes.length > 0 ? sizes : existingProduct?.sizes || [...AVAILABLE_SIZES],
+          sizes:
+            mergedSizes.length > 0 ? mergedSizes : existingProduct?.sizes || [...AVAILABLE_SIZES],
           sizeChart,
           season,
           material,
+          sole,
           color,
           lining,
           description,
@@ -302,7 +371,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         };
       })
       .filter((r): r is ParsedRow => r !== null);
-  }, [rawExcelRows, existingByName, folderMap]);
+  }, [rawExcelRows, existingByName, folderMap, defaultCategory]);
 
   const handleFolderSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
@@ -475,11 +544,15 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
 
   const rowsToProcess = useMemo(() => {
     return parsedRows.filter((r) => {
-      if (!skipWithoutPhotos) return true;
-      const hasPhotos = r.matchedFiles.length > 0 || (r.existingProduct?.images?.length || 0) > 0;
-      return hasPhotos;
+      if (onlyWithPrice && r.price <= 0) return false;
+      if (skipWithoutPhotos) {
+        const hasPhotos =
+          r.matchedFiles.length > 0 || (r.existingProduct?.images?.length || 0) > 0;
+        if (!hasPhotos) return false;
+      }
+      return true;
     });
-  }, [parsedRows, skipWithoutPhotos]);
+  }, [parsedRows, skipWithoutPhotos, onlyWithPrice]);
 
   const handleStartImport = async () => {
     if (rowsToProcess.length === 0) {
@@ -546,6 +619,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
           badge: row.badge,
           season: row.season || existing?.season || '',
           material: row.material || existing?.material || '',
+          sole: row.sole || existing?.sole || '',
           color: row.color || existing?.color || '',
           lining: row.lining || existing?.lining || '',
         };
@@ -728,12 +802,23 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                 <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-gray-700">
                   <input
                     type="checkbox"
+                    checked={onlyWithPrice}
+                    onChange={(e) => setOnlyWithPrice(e.target.checked)}
+                    disabled={importing}
+                    className="w-4 h-4 accent-black"
+                  />
+                  Тільки з ціною &gt; $0
+                </label>
+
+                <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-gray-700">
+                  <input
+                    type="checkbox"
                     checked={updateExistingPhotos}
                     onChange={(e) => setUpdateExistingPhotos(e.target.checked)}
                     disabled={importing}
                     className="w-4 h-4 accent-black"
                   />
-                  Перезаписувати фото в існуючих моделей
+                  Перезаписувати фото в існуючих
                 </label>
 
                 <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-gray-700">
@@ -744,7 +829,23 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                     disabled={importing}
                     className="w-4 h-4 accent-black"
                   />
-                  Пропускати моделі без фото
+                  Пропускати без фото
+                </label>
+
+                <label className="inline-flex items-center gap-1.5 font-semibold text-gray-700">
+                  <span>Категорія за замовч.:</span>
+                  <select
+                    value={defaultCategory}
+                    onChange={(e) => setDefaultCategory(e.target.value)}
+                    disabled={importing}
+                    className="px-2 py-1 rounded-lg border border-gray-300 bg-white text-xs font-bold outline-none"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
 
@@ -803,16 +904,18 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                       const sizePreview = r.sizes
                         .map((s) => (r.sizeChart[s] ? `${s} (${r.sizeChart[s]})` : s))
                         .join(', ');
-                      const specs = [r.season, r.material, r.color, r.lining]
+                      const specs = [r.season, r.material, r.sole, r.color, r.lining]
                         .filter(Boolean)
                         .join(' • ');
+                      const skipped =
+                        (onlyWithPrice && r.price <= 0) || (skipWithoutPhotos && !hasPhotos);
 
                       return (
                         <tr
                           key={`${r.rowNum}-${r.name}`}
                           className={cn(
                             'hover:bg-gray-50',
-                            skipWithoutPhotos && !hasPhotos && 'opacity-40 line-through'
+                            skipped && 'opacity-40 line-through'
                           )}
                         >
                           <td className="px-3 py-2 whitespace-nowrap">

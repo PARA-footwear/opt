@@ -18,6 +18,7 @@ export interface Product {
   badge?: ProductBadge;
   season?: string;
   material?: string;
+  sole?: string;
   color?: string;
   lining?: string;
 }
