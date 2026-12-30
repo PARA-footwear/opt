@@ -51,15 +51,21 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
         )}
 
         {/* Top-left badge */}
-        {badge && product.inStock && (
-          <span
-            className={cn(
-              'absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm',
-              badge.className
-            )}
-          >
-            {badge.label}
+        {!product.inStock ? (
+          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm bg-red-600 text-white">
+            Немає в наявності
           </span>
+        ) : (
+          badge && (
+            <span
+              className={cn(
+                'absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm',
+                badge.className
+              )}
+            >
+              {badge.label}
+            </span>
+          )
         )}
 
         {/* Admin quick-edit link (supports middle-click / Ctrl+click to open in new tab) */}
@@ -92,13 +98,6 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
           </div>
         )}
 
-        {!product.inStock && (
-          <div className="absolute inset-0 bg-white/70 backdrop-blur-[2px] flex items-center justify-center">
-            <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-widest text-zinc-600 bg-white px-3 py-1.5 rounded-full shadow-sm border border-gray-200">
-              Немає в наявності
-            </span>
-          </div>
-        )}
       </div>
 
       <div className="p-3 sm:p-3.5 space-y-2 flex-1 flex flex-col justify-between">
