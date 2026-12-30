@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Save, X, CheckSquare, Square, RotateCcw, Trash2 } from 'lucide-react';
+import { Save, X, CheckSquare, Square, RotateCcw, Trash2, Calculator } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
+import { db, doc, setDoc } from '../../firebase';
 import {
   AVAILABLE_SIZES,
   type Product,
   type ProductBadge,
 } from '../../types';
 import { lastPresetToSizeChart } from '../../lib/lastPresets';
+import { computeWholesaleFromCost, type MarkupConfig } from '../../lib/pricing';
 import { useSettings } from '../../context/SettingsContext';
 
 export interface BulkDraft {
   name: string;
   price: number;
+  costPrice: number;
+  manualPrice: boolean;
   category: string;
   inStock: boolean;
   badge: ProductBadge;
@@ -67,7 +71,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   onCancel,
   onBulkDelete,
 }) => {
-  const { categories, seasons, materials, colors, linings, shoeLasts } = useSettings();
+  const { settings, categories, seasons, materials, colors, linings, shoeLasts } = useSettings();
   const findLast = (idOrName: string) =>
     shoeLasts.find((l) => l.id === idOrName || l.name === idOrName);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -79,6 +83,75 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   const [sizeEditorProduct, setSizeEditorProduct] = useState<Product | null>(null);
   const dragModeRef = useRef<'select' | 'deselect'>('select');
   const priceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  // Base markup rules (persisted in settings/store)
+  const [markupRegular, setMarkupRegular] = useState<number>(settings.markupRegular ?? 9);
+  const [markupWinter, setMarkupWinter] = useState<number>(settings.markupWinter ?? 11);
+  const [roundMarkupPrice, setRoundMarkupPrice] = useState<boolean>(
+    settings.roundMarkupPrice ?? true
+  );
+  const [savingMarkup, setSavingMarkup] = useState(false);
+
+  useEffect(() => {
+    setMarkupRegular(settings.markupRegular ?? 9);
+    setMarkupWinter(settings.markupWinter ?? 11);
+    setRoundMarkupPrice(settings.roundMarkupPrice ?? true);
+  }, [settings.markupRegular, settings.markupWinter, settings.roundMarkupPrice]);
+
+  const markupConfig: MarkupConfig = useMemo(
+    () => ({
+      markupRegular: Number(markupRegular) || 0,
+      markupWinter: Number(markupWinter) || 0,
+      roundMarkupPrice,
+    }),
+    [markupRegular, markupWinter, roundMarkupPrice]
+  );
+
+  const handleSaveAndRecalcMarkup = async () => {
+    setSavingMarkup(true);
+    try {
+      await setDoc(
+        doc(db, 'settings', 'store'),
+        {
+          markupRegular: markupConfig.markupRegular,
+          markupWinter: markupConfig.markupWinter,
+          roundMarkupPrice: markupConfig.roundMarkupPrice,
+        },
+        { merge: true }
+      );
+
+      let recalculated = 0;
+      setDrafts((prev) => {
+        const next = { ...prev };
+        for (const p of products) {
+          const current = next[p.id] || getDraft(p);
+          if (current.costPrice > 0 && !current.manualPrice) {
+            const calc = computeWholesaleFromCost(
+              current.costPrice,
+              current.season,
+              markupConfig
+            );
+            if (current.price !== calc.price) {
+              next[p.id] = { ...current, price: calc.price };
+              recalculated += 1;
+            }
+          }
+        }
+        return next;
+      });
+
+      toast.success(
+        recalculated > 0
+          ? `Націнки збережено! Перераховано ${recalculated} моделей — натисніть «Зберегти зміни»`
+          : 'Базові націнки збережено!'
+      );
+    } catch (err) {
+      console.error('Save markup settings error:', err);
+      toast.error('Помилка збереження націнок');
+    } finally {
+      setSavingMarkup(false);
+    }
+  };
 
   // Bulk toolbar inputs
   const [bulkPrice, setBulkPrice] = useState('');
@@ -98,6 +171,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     drafts[p.id] || {
       name: p.name,
       price: p.price ?? 0,
+      costPrice: p.costPrice ?? 0,
+      manualPrice: Boolean(p.manualPrice),
       category: p.category,
       inStock: p.inStock,
       badge: p.badge || 'none',
@@ -160,6 +235,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       if (
         p.name !== d.name ||
         (p.price ?? 0) !== Number(d.price) ||
+        (p.costPrice ?? 0) !== Number(d.costPrice || 0) ||
+        Boolean(p.manualPrice) !== Boolean(d.manualPrice) ||
         p.category !== d.category ||
         p.inStock !== d.inStock ||
         (p.badge || 'none') !== d.badge ||
@@ -270,7 +347,10 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       toast.error('Введіть коректну ціну');
       return;
     }
-    applyToSelected(() => ({ price: val }), `Ціну $${val} встановлено`);
+    applyToSelected(
+      (d) => ({ price: val, manualPrice: d.costPrice > 0 }),
+      `Ціну $${val} встановлено`
+    );
     setBulkPrice('');
   };
 
@@ -286,7 +366,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
           mode === 'usd'
             ? Math.max(0, Number((d.price + raw).toFixed(2)))
             : Math.max(0, Number((d.price * (1 + raw / 100)).toFixed(2)));
-        return { price: nextPrice };
+        return { price: nextPrice, manualPrice: d.costPrice > 0 };
       },
       mode === 'usd'
         ? `Ціну змінено на ${raw > 0 ? `+${raw}` : raw}$`
@@ -349,6 +429,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       fresh[p.id] = {
         name: p.name,
         price: p.price ?? 0,
+        costPrice: p.costPrice ?? 0,
+        manualPrice: Boolean(p.manualPrice),
         category: p.category,
         inStock: p.inStock,
         badge: p.badge || 'none',
@@ -631,7 +713,16 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             onChange={(e) => {
               const val = e.target.value === '__clear__' ? '' : e.target.value;
               if (e.target.value)
-                applyToSelected(() => ({ season: val }), val ? `Сезон → ${val}` : 'Сезон очищено');
+                applyToSelected(
+                  (d) => {
+                    if (d.costPrice > 0 && !d.manualPrice) {
+                      const calc = computeWholesaleFromCost(d.costPrice, val, markupConfig);
+                      return { season: val, price: calc.price };
+                    }
+                    return { season: val };
+                  },
+                  val ? `Сезон → ${val}` : 'Сезон очищено'
+                );
             }}
             className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
           >
@@ -727,6 +818,56 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             <option value="low">Закінчується</option>
           </select>
         </div>
+
+        {/* Base Auto-Markup Rules Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-200/80 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-gray-700">
+              <Calculator className="w-3.5 h-3.5 text-emerald-600" />
+              Базові націнки до собівартості:
+            </span>
+            <label className="inline-flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-700">
+              <span>Весна/Літо/Осінь: +$</span>
+              <input
+                type="number"
+                step="0.5"
+                min={0}
+                value={markupRegular}
+                onChange={(e) => setMarkupRegular(Math.max(0, Number(e.target.value) || 0))}
+                className="w-12 text-right font-extrabold text-gray-900 outline-none tabular-nums"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-700">
+              <span>Зима: +$</span>
+              <input
+                type="number"
+                step="0.5"
+                min={0}
+                value={markupWinter}
+                onChange={(e) => setMarkupWinter(Math.max(0, Number(e.target.value) || 0))}
+                className="w-12 text-right font-extrabold text-gray-900 outline-none tabular-nums"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold text-gray-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={roundMarkupPrice}
+                onChange={(e) => setRoundMarkupPrice(e.target.checked)}
+                className="w-3.5 h-3.5 accent-black"
+              />
+              Округляти до $1
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled={savingMarkup}
+            onClick={handleSaveAndRecalcMarkup}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-black text-white text-[11px] font-bold transition-colors disabled:opacity-50"
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            {savingMarkup ? 'Перераховуємо...' : 'Застосувати і перерахувати опт'}
+          </button>
+        </div>
       </div>
 
       {/* Excel-Style Spreadsheet Grid */}
@@ -746,15 +887,17 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               <th className="border border-gray-300 w-9 py-2 text-center text-gray-500">#</th>
               <th className="border border-gray-300 px-2.5 py-2 text-left min-w-[120px]">A • Модель</th>
               <th className="border border-gray-300 px-2.5 py-2 text-left min-w-[115px]">B • Категорія</th>
-              <th className="border border-gray-300 px-2.5 py-2 text-right w-24">C • Ціна ($)</th>
-              <th className="border border-gray-300 px-2 py-2 text-center w-20">D • Є/Ні</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">E • Колодка</th>
-              <th className="border border-gray-300 px-2 py-2 text-center w-24">F • Розміри</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[110px]">G • Сезон</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[130px]">H • Матеріал</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">I • Колір</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[120px]">J • Підкладка</th>
-              <th className="border border-gray-300 px-2 py-2 text-left w-28">K • Бейдж</th>
+              <th className="border border-gray-300 px-2 py-2 text-right w-24">C • Собів. ($)</th>
+              <th className="border border-gray-300 px-2 py-2 text-right w-24">D • Опт ($)</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[140px]">E • Розрахунок</th>
+              <th className="border border-gray-300 px-2 py-2 text-center w-20">F • Є/Ні</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">G • Колодка</th>
+              <th className="border border-gray-300 px-2 py-2 text-center w-24">H • Розміри</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[110px]">I • Сезон</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[130px]">J • Матеріал</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">K • Колір</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[120px]">L • Підкладка</th>
+              <th className="border border-gray-300 px-2 py-2 text-left w-28">M • Бейдж</th>
             </tr>
           </thead>
           <tbody>
@@ -763,6 +906,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               const isSelected = selectedIds.has(p.id);
               const nameDirty = p.name !== d.name;
               const priceDirty = (p.price ?? 0) !== Number(d.price);
+              const costDirty = (p.costPrice ?? 0) !== Number(d.costPrice || 0);
               const catDirty = p.category !== d.category;
               const stockDirty = p.inStock !== d.inStock;
               const sizesDirty = !sameSizes(p.sizes || [], d.sizes || []);
@@ -863,7 +1007,39 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     </select>
                   </td>
 
-                  {/* Price */}
+                  {/* Cost Price (Admin-only) */}
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      costDirty ? 'bg-amber-50' : d.costPrice <= 0 && 'bg-gray-50/70'
+                    )}
+                  >
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      value={d.costPrice || ''}
+                      placeholder="—"
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const nextCost = raw === '' ? 0 : Math.max(0, Number(raw) || 0);
+                        if (nextCost > 0) {
+                          const calc = computeWholesaleFromCost(nextCost, d.season, markupConfig);
+                          updateRow(p.id, p, {
+                            costPrice: nextCost,
+                            price: calc.price,
+                            manualPrice: false,
+                          });
+                        } else {
+                          updateRow(p.id, p, { costPrice: 0, manualPrice: false });
+                        }
+                      }}
+                      className="w-full h-8 px-2 text-right bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-semibold text-gray-600 tabular-nums"
+                      title="Собівартість ($) — при зміні оптова ціна перерахується автоматично"
+                    />
+                  </td>
+
+                  {/* Wholesale Price */}
                   <td
                     className={cn(
                       'border border-gray-300 p-0',
@@ -878,7 +1054,14 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       step="0.5"
                       min={0}
                       value={d.price}
-                      onChange={(e) => updateRow(p.id, p, { price: Number(e.target.value) })}
+                      onChange={(e) => {
+                        const nextPrice = Math.max(0, Number(e.target.value) || 0);
+                        const isManual =
+                          d.costPrice > 0 &&
+                          nextPrice !==
+                            computeWholesaleFromCost(d.costPrice, d.season, markupConfig).price;
+                        updateRow(p.id, p, { price: nextPrice, manualPrice: isManual });
+                      }}
                       onPaste={(e) => handlePricePaste(idx, e)}
                       onKeyDown={(e) => handlePriceKeyDown(idx, e)}
                       className={cn(
@@ -886,6 +1069,57 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                         priceMissing ? 'text-red-700' : 'text-gray-900'
                       )}
                     />
+                  </td>
+
+                  {/* Calculation Explanation */}
+                  <td className="border border-gray-300 px-2 py-0 whitespace-nowrap">
+                    {d.costPrice > 0 ? (() => {
+                      const calc = computeWholesaleFromCost(d.costPrice, d.season, markupConfig);
+                      const matchesAuto = !d.manualPrice && Number(d.price) === calc.price;
+                      if (matchesAuto) {
+                        return (
+                          <span
+                            className={cn(
+                              'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums',
+                              calc.isWinter
+                                ? 'bg-sky-100 text-sky-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            )}
+                            title={`$${d.costPrice} + $${calc.added} = $${calc.price}`}
+                          >
+                            {calc.reasonLabel}
+                          </span>
+                        );
+                      }
+                      const diff = Number((Number(d.price) - d.costPrice).toFixed(2));
+                      return (
+                        <div className="inline-flex items-center gap-1">
+                          <span
+                            className={cn(
+                              'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums',
+                              diff < 0
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-amber-100 text-amber-900'
+                            )}
+                            title={`Вручну: $${d.price} (собівартість $${d.costPrice}, різниця ${diff >= 0 ? `+$${diff}` : `-$${Math.abs(diff)}`})`}
+                          >
+                            Вручну ({diff >= 0 ? `+$${diff}` : `-$${Math.abs(diff)}`})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateRow(p.id, p, { price: calc.price, manualPrice: false })
+                            }
+                            className="p-0.5 rounded hover:bg-gray-200 text-gray-500 hover:text-black"
+                            title={`Повернути за формулою: $${calc.price} (${calc.reasonLabel})`}
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                          </button>
+                        </div>
+                      );
+                    })() : (
+                      <span className="text-[10px] text-gray-400">Без собівартості</span>
+                    )}
                   </td>
 
                   {/* Stock */}
@@ -966,7 +1200,19 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   >
                     <select
                       value={d.season}
-                      onChange={(e) => updateRow(p.id, p, { season: e.target.value })}
+                      onChange={(e) => {
+                        const nextSeason = e.target.value;
+                        if (d.costPrice > 0 && !d.manualPrice) {
+                          const calc = computeWholesaleFromCost(
+                            d.costPrice,
+                            nextSeason,
+                            markupConfig
+                          );
+                          updateRow(p.id, p, { season: nextSeason, price: calc.price });
+                        } else {
+                          updateRow(p.id, p, { season: nextSeason });
+                        }
+                      }}
                       className={cn(
                         'w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black',
                         seasonMissing ? 'text-red-500 font-semibold' : 'text-gray-700'

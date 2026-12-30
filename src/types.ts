@@ -10,6 +10,8 @@ export interface Product {
   name: string;
   category: string;
   price?: number; // Protected price merged from product_prices (undefined for unapproved users)
+  costPrice?: number; // Admin-only factory cost merged from product_costs
+  manualPrice?: boolean; // Admin-only flag: true if wholesale price was overridden manually
   legacyPrice?: number; // Detected if old doc still stores price publicly on products/{id}
   inStock: boolean;
   sizes: string[];
@@ -116,6 +118,9 @@ export interface StoreSettings {
   heroTitle: string;
   heroSubtitle: string;
   commissionPerPair: number;
+  markupRegular?: number; // Default +$ markup for Spring/Autumn/Summer/Demiseason
+  markupWinter?: number; // Default +$ markup for Winter
+  roundMarkupPrice?: boolean; // Round calculated wholesale price to whole $1
   customCategories?: string[];
   customSeasons?: string[];
   customMaterials?: string[];
@@ -138,6 +143,9 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   heroTitle: 'Закритий оптовий шоурум взуття',
   heroSubtitle: 'Виготовлення під замовлення 1–2 тижні • Опт поштучно та ростовками • Власне виробництво',
   commissionPerPair: 2,
+  markupRegular: 9,
+  markupWinter: 11,
+  roundMarkupPrice: true,
 };
 
 export const CATEGORIES = [

@@ -260,16 +260,16 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
   existingProducts,
   onClose,
 }) => {
-  const { categories } = useSettings();
+  const { categories, settings } = useSettings();
   // Map of lowercase model folder name -> { displayName, files }
   const [folderMap, setFolderMap] = useState<Record<string, FolderEntry>>({});
   const [excelFileName, setExcelFileName] = useState<string>('');
   const [rawExcelRows, setRawExcelRows] = useState<Record<string, unknown>[]>([]);
   const [defaultCategory, setDefaultCategory] = useState<string>(categories[1] || categories[0]);
   const [applyMarkup, setApplyMarkup] = useState(true);
-  const [regularMarkup, setRegularMarkup] = useState(9);
-  const [winterMarkup, setWinterMarkup] = useState(11);
-  const [roundPrice, setRoundPrice] = useState(true);
+  const [regularMarkup, setRegularMarkup] = useState(settings.markupRegular ?? 9);
+  const [winterMarkup, setWinterMarkup] = useState(settings.markupWinter ?? 11);
+  const [roundPrice, setRoundPrice] = useState(settings.roundMarkupPrice ?? true);
   const [onlyWithPrice, setOnlyWithPrice] = useState(false);
   const [updateExistingPhotos, setUpdateExistingPhotos] = useState(false);
   const [skipWithoutPhotos, setSkipWithoutPhotos] = useState(false);
@@ -657,6 +657,17 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
           { price: row.price, updatedAt: Timestamp.now() },
           { merge: true }
         );
+        if (row.baseCost > 0) {
+          await setDoc(
+            doc(db, 'product_costs', docRef.id),
+            {
+              costPrice: row.baseCost,
+              manualPrice: !applyMarkup,
+              updatedAt: Timestamp.now(),
+            },
+            { merge: true }
+          );
+        }
 
         if (existing) updated += 1;
         else created += 1;

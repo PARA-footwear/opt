@@ -143,6 +143,7 @@ export const AdminProductsTab = () => {
   const { formatUAH, categories, seasons, materials, colors, linings, shoeLasts } = useSettings();
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
   const [priceMap, setPriceMap] = useState<Record<string, number>>({});
+  const [costMap, setCostMap] = useState<Record<string, { costPrice: number; manualPrice: boolean }>>({});
   const [uploading, setUploading] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -212,9 +213,28 @@ export const AdminProductsTab = () => {
       setPriceMap(map);
     });
 
+    const unsubCosts = onSnapshot(
+      collection(db, 'product_costs'),
+      (snapshot) => {
+        const map: Record<string, { costPrice: number; manualPrice: boolean }> = {};
+        snapshot.docs.forEach((d) => {
+          const data = d.data();
+          if (typeof data.costPrice === 'number') {
+            map[d.id] = {
+              costPrice: data.costPrice,
+              manualPrice: Boolean(data.manualPrice),
+            };
+          }
+        });
+        setCostMap(map);
+      },
+      (err) => console.warn('product_costs listener warning:', err.message)
+    );
+
     return () => {
       unsubProducts();
       unsubPrices();
+      unsubCosts();
     };
   }, []);
 
@@ -223,8 +243,10 @@ export const AdminProductsTab = () => {
       rawProducts.map((p) => ({
         ...p,
         price: typeof priceMap[p.id] === 'number' ? priceMap[p.id] : p.legacyPrice ?? 0,
+        costPrice: costMap[p.id]?.costPrice,
+        manualPrice: costMap[p.id]?.manualPrice ?? false,
       })),
-    [rawProducts, priceMap]
+    [rawProducts, priceMap, costMap]
   );
 
   const legacyCount = useMemo(
@@ -498,6 +520,8 @@ export const AdminProductsTab = () => {
       drafts[p.id] = {
         name: p.name,
         price: p.price ?? 0,
+        costPrice: p.costPrice ?? 0,
+        manualPrice: Boolean(p.manualPrice),
         category: p.category,
         inStock: p.inStock,
         badge: p.badge || 'none',
@@ -522,7 +546,7 @@ export const AdminProductsTab = () => {
       let changed = 0;
 
       const flushIfNeeded = async () => {
-        if (opsInBatch >= 400) {
+        if (opsInBatch >= 380) {
           await batch.commit();
           batch = writeBatch(db);
           opsInBatch = 0;
@@ -533,6 +557,9 @@ export const AdminProductsTab = () => {
         const d = bulkDrafts[p.id];
         if (!d) continue;
         const priceChanged = (p.price ?? 0) !== Number(d.price);
+        const costChanged =
+          (p.costPrice ?? 0) !== Number(d.costPrice || 0) ||
+          Boolean(p.manualPrice) !== Boolean(d.manualPrice);
         const sizesChanged =
           (p.sizes || []).length !== (d.sizes || []).length ||
           [...(p.sizes || [])].sort().join(',') !== [...(d.sizes || [])].sort().join(',');
@@ -577,6 +604,19 @@ export const AdminProductsTab = () => {
           opsInBatch += 1;
           changed += 1;
         }
+        if (costChanged) {
+          batch.set(
+            doc(db, 'product_costs', p.id),
+            {
+              costPrice: Math.max(0, Number(d.costPrice) || 0),
+              manualPrice: Boolean(d.manualPrice),
+              updatedAt: Timestamp.now(),
+            },
+            { merge: true }
+          );
+          opsInBatch += 1;
+          changed += 1;
+        }
         await flushIfNeeded();
       }
       if (changed === 0) {
@@ -596,12 +636,13 @@ export const AdminProductsTab = () => {
 
   const handleBulkDelete = async (ids: string[]) => {
     try {
-      for (let i = 0; i < ids.length; i += 200) {
-        const chunk = ids.slice(i, i + 200);
+      for (let i = 0; i < ids.length; i += 150) {
+        const chunk = ids.slice(i, i + 150);
         const batch = writeBatch(db);
         chunk.forEach((id) => {
           batch.delete(doc(db, 'products', id));
           batch.delete(doc(db, 'product_prices', id));
+          batch.delete(doc(db, 'product_costs', id));
         });
         await batch.commit();
       }
