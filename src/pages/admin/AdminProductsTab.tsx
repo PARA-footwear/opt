@@ -181,6 +181,7 @@ export const AdminProductsTab = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [adminCategory, setAdminCategory] = useState('Всі');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [mobileFormOpen, setMobileFormOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [inlinePriceEditId, setInlinePriceEditId] = useState<string | null>(null);
   const [inlinePriceValue, setInlinePriceValue] = useState<string>('');
@@ -367,6 +368,7 @@ export const AdminProductsTab = () => {
 
   const startEdit = (product: Product) => {
     setEditingId(product.id);
+    setMobileFormOpen(true);
     setNewProduct({
       name: product.name,
       category: product.category,
@@ -1065,10 +1067,20 @@ export const AdminProductsTab = () => {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-8">
-        {/* Form (hidden in full-width Excel bulk mode) */}
+      <div className="grid lg:grid-cols-3 gap-4 lg:gap-8">
+        {/* Form (hidden in full-width Excel bulk mode; collapsible on mobile portrait) */}
         {!bulkMode && (
-        <div className="lg:col-span-1">
+        <div className="lg:col-span-1 min-w-0">
+          <div className="lg:hidden mb-2">
+            <button
+              type="button"
+              onClick={() => setMobileFormOpen((v) => !v)}
+              className="w-full py-2.5 px-4 rounded-2xl bg-zinc-950 text-white text-xs font-bold flex items-center justify-between shadow-sm"
+            >
+              <span>{editingId ? 'Редагування товару' : '+ Додати новий товар'}</span>
+              <span className="text-zinc-300">{mobileFormOpen ? 'Сховати ▲' : 'Відкрити ▼'}</span>
+            </button>
+          </div>
           <form
             onSubmit={handleSave}
             onPaste={(e) => {
@@ -1082,7 +1094,10 @@ export const AdminProductsTab = () => {
                 processFiles(imageFiles);
               }
             }}
-            className="bg-white p-3.5 border border-gray-200/80 rounded-2xl space-y-2.5 sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto shadow-sm"
+            className={cn(
+              'bg-white p-3.5 border border-gray-200/80 rounded-2xl space-y-2.5 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto shadow-sm',
+              mobileFormOpen || editingId ? 'block' : 'hidden lg:block'
+            )}
           >
             <div className="flex justify-between items-center">
               <h2 className="text-sm font-extrabold text-gray-900">
@@ -1510,15 +1525,15 @@ export const AdminProductsTab = () => {
         )}
 
         {/* Product List */}
-        <div className={cn(bulkMode ? 'lg:col-span-3 space-y-2' : 'lg:col-span-2 space-y-4')}>
+        <div className={cn('min-w-0', bulkMode ? 'lg:col-span-3 space-y-2' : 'lg:col-span-2 space-y-4')}>
           <div
             className={cn(
-              'bg-white border border-gray-100 shadow-sm',
-              bulkMode ? 'px-3 py-2 rounded-2xl space-y-2' : 'p-4 rounded-3xl space-y-3'
+              'bg-white border border-gray-100 shadow-sm min-w-0',
+              bulkMode ? 'px-3 py-2 rounded-2xl space-y-2' : 'p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl space-y-3'
             )}
           >
             <div className="flex flex-col md:flex-row gap-2 justify-between items-stretch md:items-center">
-              <div className="relative flex-1 min-w-[180px] max-w-xs">
+              <div className="relative flex-1 min-w-0 md:max-w-xs">
                 <input
                   type="text"
                   placeholder="Пошук за назвою..."
@@ -1531,7 +1546,7 @@ export const AdminProductsTab = () => {
                 />
                 <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               </div>
-              <div className="flex gap-1 overflow-x-auto pb-0.5 md:pb-0 flex-1">
+              <div className="flex flex-wrap gap-1 flex-1 min-w-0">
                 {['Всі', ...categories].map((cat) => (
                   <button
                     key={cat}
@@ -1823,20 +1838,32 @@ export const AdminProductsTab = () => {
               {filteredProducts.map((product) => (
                 <div key={product.id} className="p-4 space-y-3">
                   <div className="flex items-center gap-3.5">
-                    <div className="w-16 h-16 rounded-2xl bg-gray-50 border border-gray-100 overflow-hidden flex items-center justify-center shrink-0">
-                      <img
-                        src={product.images[0]}
-                        className="max-w-full max-h-full object-contain p-1"
-                        referrerPolicy="no-referrer"
-                      />
+                    <div className="w-16 h-16 rounded-2xl bg-white border border-gray-100 overflow-hidden flex items-center justify-center shrink-0">
+                      {product.images[0] ? (
+                        <img
+                          src={product.images[0]}
+                          alt={product.name}
+                          className="max-w-full max-h-full object-contain p-1"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <span className="text-[9px] font-bold text-red-400">Немає</span>
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-sm text-gray-900 truncate">{product.name}</p>
                       <p className="text-[10px] text-gray-400 font-bold uppercase">
                         {product.category}
                       </p>
-                      <div className="mt-1 flex items-baseline gap-2">
-                        <span className="text-sm font-black text-black">${product.price ?? 0}</span>
+                      <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+                        <span
+                          className={cn(
+                            'text-sm font-black',
+                            (product.price ?? 0) <= 0 ? 'text-red-600' : 'text-black'
+                          )}
+                        >
+                          ${product.price ?? 0}
+                        </span>
                         <span className="text-[10px] text-gray-400">
                           {formatUAH(product.price ?? 0)}
                         </span>

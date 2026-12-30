@@ -458,7 +458,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500 pl-10">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500 sm:pl-10">
                     {u.phone && (() => {
                       const normPhone = normalizePhone(u.phone);
                       return (
@@ -513,7 +513,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pl-10 md:pl-0">
+                <div className="flex flex-wrap items-center gap-2">
                   {u.accessStatus !== 'approved' && (
                     <>
                       <button

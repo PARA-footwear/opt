@@ -126,7 +126,7 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
           )}
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto pb-1 md:pb-0">
+        <div className="flex flex-wrap gap-1.5">
           <button
             onClick={() => setStatusFilter('all')}
             className={cn(
@@ -187,7 +187,7 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
             return (
               <div
                 key={order.id}
-                className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm space-y-5"
+                className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-sm space-y-4 sm:space-y-5 min-w-0"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-gray-100">
                   <div>
@@ -260,8 +260,8 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                 )}
 
                 {/* TTN & Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100">
-                  <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 pt-3 border-t border-gray-100">
+                  <div className="flex items-center gap-2 w-full sm:flex-1 sm:min-w-[220px] sm:max-w-md min-w-0">
                     <Truck className="w-4 h-4 text-gray-400 shrink-0" />
                     <input
                       type="text"
@@ -271,11 +271,11 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
                         setTtnDrafts((prev) => ({ ...prev, [order.id!]: e.target.value }))
                       }
                       placeholder="Номер ТТН Нової Пошти"
-                      className="flex-1 px-3 py-1.5 rounded-xl border border-gray-200 focus:border-black outline-none text-xs font-medium"
+                      className="flex-1 min-w-0 px-3 py-2 sm:py-1.5 rounded-xl border border-gray-200 focus:border-black outline-none text-xs font-medium"
                     />
                     <button
                       onClick={() => handleSaveTtn(order)}
-                      className="px-3 py-1.5 bg-black text-white rounded-xl text-xs font-bold hover:bg-gray-800 transition-colors"
+                      className="px-3.5 py-2 sm:py-1.5 bg-black text-white rounded-xl text-xs font-bold hover:bg-gray-800 transition-colors shrink-0"
                     >
                       Зберегти
                     </button>

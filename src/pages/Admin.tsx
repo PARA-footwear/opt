@@ -158,20 +158,20 @@ export const Admin = () => {
   const pendingClientsCount = users.filter((u) => u.accessStatus === 'pending').length;
 
   return (
-    <div className="max-w-[1720px] mx-auto px-4 sm:px-6 py-5">
-      <header className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div className="max-w-[1720px] mx-auto px-3 sm:px-6 py-4 sm:py-5 overflow-x-clip">
+      <header className="mb-5 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-xl font-bold text-gray-900">Адмін-панель</h1>
+          <h1 className="text-lg sm:text-xl font-bold text-gray-900">Адмін-панель</h1>
           <p className="text-xs text-gray-400 hidden sm:block">
             Товари, замовлення, доступи оптовиків та налаштування
           </p>
         </div>
 
-        <div className="flex flex-wrap bg-gray-100 p-1 rounded-xl gap-1">
+        <div className="flex flex-wrap bg-gray-100 p-1 rounded-xl gap-1 w-full md:w-auto">
           <button
             onClick={() => setActiveTab('products')}
             className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all',
+              'px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all',
               activeTab === 'products'
                 ? 'bg-white text-black shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
@@ -183,7 +183,7 @@ export const Admin = () => {
           <button
             onClick={() => setActiveTab('orders')}
             className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1.5',
+              'px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1.5',
               activeTab === 'orders'
                 ? 'bg-white text-black shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
@@ -200,7 +200,7 @@ export const Admin = () => {
           <button
             onClick={() => setActiveTab('clients')}
             className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1.5',
+              'px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1.5',
               activeTab === 'clients'
                 ? 'bg-white text-black shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
@@ -217,7 +217,7 @@ export const Admin = () => {
           <button
             onClick={() => setActiveTab('analytics')}
             className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all',
+              'px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all',
               activeTab === 'analytics'
                 ? 'bg-white text-black shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
@@ -229,7 +229,7 @@ export const Admin = () => {
           <button
             onClick={() => setActiveTab('settings')}
             className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all',
+              'px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all',
               activeTab === 'settings'
                 ? 'bg-white text-black shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
