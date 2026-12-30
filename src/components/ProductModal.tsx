@@ -541,7 +541,7 @@ export const ProductModal = ({
                 <div className="flex-1 space-y-4">
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                     <label className="text-[10px] md:text-xs font-bold uppercase text-gray-400 tracking-widest">
-                      Виберіть розміри
+                      Оберіть розміри
                     </label>
                     <div className="flex flex-wrap gap-2">
                       <button
@@ -635,7 +635,7 @@ export const ProductModal = ({
                   >
                     {totalPairsSelected > 0
                       ? `Додати до кошика (${totalPairsSelected} пар) — $${totalIndividualPrice}`
-                      : 'Виберіть розміри'}
+                      : 'Оберіть розміри'}
                   </button>
                   <button
                     onClick={onClose}
