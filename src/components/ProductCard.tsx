@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { Lock, Pencil, ArrowDownToLine, Eye, EyeOff, Flame, MoreVertical, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -14,7 +13,7 @@ export const ProductCard: React.FC<{
   product: Product;
   onOpen: (p: Product) => void;
   onQuickEdit?: (p: Product) => void;
-}> = ({ product, onOpen, onQuickEdit }) => {
+}> = React.memo(({ product, onOpen, onQuickEdit }) => {
   const { formatUAH } = useCurrency();
   const { canViewPrices, isAdmin, vipDiscount } = useAuth();
   const [activeImgIdx, setActiveImgIdx] = useState(0);
@@ -159,11 +158,9 @@ export const ProductCard: React.FC<{
     effectivePrice < product.price;
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="group cursor-pointer bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/80 hover:border-zinc-900/25 hover:shadow-xl hover:shadow-zinc-900/5 transition-all duration-200 flex flex-col h-full"
+    <div
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '280px 380px' }}
+      className="group cursor-pointer bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/80 hover:border-zinc-900/25 hover:shadow-xl hover:shadow-zinc-900/5 transition-shadow duration-200 flex flex-col h-full"
       onClick={handleCardClick}
     >
       <div
@@ -176,7 +173,8 @@ export const ProductCard: React.FC<{
             src={activeImg}
             alt={product.name}
             loading="lazy"
-            className="block w-full h-full object-contain object-center rounded-none border-0 group-hover:scale-105 transition-transform duration-500"
+            decoding="async"
+            className="block w-full h-full object-contain object-center rounded-none border-0 group-hover:scale-105 transition-transform duration-300"
             referrerPolicy="no-referrer"
           />
         )}
@@ -225,7 +223,7 @@ export const ProductCard: React.FC<{
             ref={actionsBarRef}
             onClick={(e) => e.stopPropagation()}
             className={cn(
-              'absolute top-2 right-2 z-10 flex items-center gap-1 p-1 rounded-full bg-zinc-900/85 backdrop-blur-sm shadow-md transition-opacity duration-150',
+              'absolute top-2 right-2 z-10 flex items-center gap-1 p-1 rounded-full bg-zinc-900/90 shadow-md transition-opacity duration-150',
               mobileActionsOpen || product.pushedToBottom
                 ? 'opacity-100'
                 : 'opacity-90 sm:opacity-0 sm:group-hover:opacity-100'
@@ -340,7 +338,7 @@ export const ProductCard: React.FC<{
         {product.images.length > 1 && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-[6] flex gap-1 bg-black/45 backdrop-blur-sm ring-1 ring-white/20 px-2 py-1 rounded-full"
+            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-[6] flex gap-1 bg-zinc-950/65 ring-1 ring-white/20 px-2 py-1 rounded-full"
           >
             {product.images.slice(0, 6).map((_, idx) => {
               const dotActive =
@@ -420,6 +418,6 @@ export const ProductCard: React.FC<{
           </div>
         )}
       </div>
-    </motion.div>
+    </div>
   );
-};
+});

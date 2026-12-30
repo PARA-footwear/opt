@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import {
@@ -272,13 +272,20 @@ export const Catalog = ({
     canViewPrices,
   ]);
 
-  const handleOpenProduct = (p: Product) => {
-    setSelectedProductId(p.id);
-    const next = new URLSearchParams(searchParams);
-    next.set('product', p.id);
-    pushedProductHistoryRef.current = true;
-    setSearchParams(next);
-  };
+  const handleOpenProduct = useCallback(
+    (p: Product) => {
+      setSelectedProductId(p.id);
+      const next = new URLSearchParams(searchParams);
+      next.set('product', p.id);
+      pushedProductHistoryRef.current = true;
+      setSearchParams(next);
+    },
+    [searchParams, setSearchParams]
+  );
+
+  const handleQuickEditProduct = useCallback((p: Product) => {
+    setQuickEditProductId(p.id);
+  }, []);
 
   const handleCloseProduct = () => {
     setSelectedProductId(null);
@@ -679,7 +686,7 @@ export const Catalog = ({
               key={product.id}
               product={product}
               onOpen={handleOpenProduct}
-              onQuickEdit={(p) => setQuickEditProductId(p.id)}
+              onQuickEdit={handleQuickEditProduct}
             />
           ))}
         </div>
