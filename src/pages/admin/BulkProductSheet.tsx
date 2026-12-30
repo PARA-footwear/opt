@@ -659,6 +659,17 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               )}
             </button>
 
+            {selectedIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-300 hover:bg-blue-100 text-xs font-bold text-blue-800 transition-colors"
+                title="Зняти виділення з усіх вибраних рядків"
+              >
+                <X className="w-3.5 h-3.5" /> Зняти виділення ({selectedIds.size})
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() =>
@@ -1066,7 +1077,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               <th className="border border-gray-300 w-9 py-2 text-center text-gray-500">#</th>
               <th
                 onClick={() => toggleSort('name')}
-                className="border border-gray-300 px-2.5 py-2 text-left min-w-[120px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2.5 py-2 text-left min-w-[175px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за назвою"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1238,10 +1249,10 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
 
                   {/* Photo + Editable Model Name */}
                   <td className={cn('border border-gray-300 p-0', nameDirty && 'bg-amber-50')}>
-                    <div className="flex items-center gap-2 pl-1.5">
+                    <div className="flex items-center gap-2 pl-1.5 pr-1">
                       <div
                         className={cn(
-                          'w-9 h-9 my-0.5 rounded-md overflow-hidden shrink-0 border transition-transform',
+                          'w-14 h-14 my-1 rounded-lg overflow-hidden shrink-0 border transition-transform',
                           photoMissing
                             ? 'bg-red-100 border-red-400'
                             : 'bg-white border-gray-200 cursor-zoom-in hover:border-black hover:scale-105'
