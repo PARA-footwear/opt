@@ -77,7 +77,7 @@ export const Cart = ({
     if (!profile) return;
     setFormData((prev) => ({
       name: prev.name || profile.displayName || '',
-      phone: prev.phone || profile.phone || '',
+      phone: prev.phone || (profile.phone ? formatUaPhoneInput(profile.phone) : ''),
       city: prev.city || profile.city || '',
       delivery: prev.delivery || profile.delivery || '',
       comment: prev.comment,
@@ -111,7 +111,7 @@ export const Cart = ({
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const totalQuantity = items.reduce((acc, item) => acc + item.quantity, 0);
   const volumeInfo = calculateVolumeDiscount(totalQuantity, settings.volumeDiscounts);
-  const total = Math.max(1, Number((subtotal - volumeInfo.totalSavings).toFixed(2)));
+  const total = Math.max(0, Number((subtotal - volumeInfo.totalSavings).toFixed(2)));
   const minPairs = settings.minOrderPairs || 0;
   const belowMinPairs = minPairs > 0 && totalQuantity < minPairs;
 

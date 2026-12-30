@@ -1,13 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   User,
   UserPlus,
   CheckCircle2,
   XCircle,
   Clock,
-  Ticket,
   Copy,
-  Trash2,
   Shield,
   Phone,
   Store,
@@ -22,16 +20,10 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import {
-  auth,
   db,
-  collection,
   doc,
   setDoc,
   updateDoc,
-  deleteDoc,
-  onSnapshot,
-  query,
-  orderBy,
   Timestamp,
   PRIMARY_ADMIN_EMAIL,
   createClientAccountAsAdmin,
@@ -43,18 +35,8 @@ import {
 import {
   ACCESS_STATUS_LABELS,
   type AccessStatus,
-  type InviteCode,
   type UserProfile,
 } from '../../types';
-
-function generateInviteCode(length = 8): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
-}
 
 function generateReadablePassword(): string {
   const digits = Math.floor(100000 + Math.random() * 900000);
@@ -76,7 +58,6 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
   const [generatedPassword, setGeneratedPassword] = useState('');
   const [settingPassword, setSettingPassword] = useState(false);
   const [passwordSavedMessage, setPasswordSavedMessage] = useState<string | null>(null);
-  const [invites, setInvites] = useState<InviteCode[]>([]);
 
   // Manual client creation form
   const [newName, setNewName] = useState('');
@@ -85,23 +66,6 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
   const [newCity, setNewCity] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [creatingClient, setCreatingClient] = useState(false);
-
-  // Invite creation form
-  const [inviteLabel, setInviteLabel] = useState('');
-  const [inviteMaxUses, setInviteMaxUses] = useState<number>(1);
-  const [inviteDurationHours, setInviteDurationHours] = useState<number>(0); // 0 = permanent
-
-  useEffect(() => {
-    const q = query(collection(db, 'invites'), orderBy('createdAt', 'desc'));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        setInvites(snap.docs.map((d) => ({ ...(d.data() as InviteCode), code: d.id })));
-      },
-      (err) => console.warn('Invites load error:', err.message)
-    );
-    return unsub;
-  }, []);
 
   const pendingCount = useMemo(
     () => users.filter((u) => u.accessStatus === 'pending').length,
@@ -275,38 +239,6 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
     } finally {
       setCreatingClient(false);
     }
-  };
-
-  const handleCreateInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = generateInviteCode(8);
-    try {
-      const invite: InviteCode = {
-        code,
-        label: inviteLabel.trim() || 'Інвайт-посилання',
-        active: true,
-        maxUses: Number(inviteMaxUses) || 0,
-        usedCount: 0,
-        accessDurationHours: Number(inviteDurationHours) || 0,
-        expiresAt: null,
-        createdAt: Timestamp.now(),
-        createdBy: auth.currentUser?.email || 'admin',
-      };
-      await setDoc(doc(db, 'invites', code), invite);
-
-      const url = `${window.location.origin}${window.location.pathname}#/?invite=${code}`;
-      navigator.clipboard.writeText(url).catch(() => {});
-      toast.success(`Інвайт ${code} створено і посилання скопійовано!`);
-      setInviteLabel('');
-    } catch {
-      toast.error('Помилка створення інвайту');
-    }
-  };
-
-  const copyInviteLink = (code: string) => {
-    const url = `${window.location.origin}${window.location.pathname}#/?invite=${code}`;
-    navigator.clipboard.writeText(url);
-    toast.success('Інвайт-посилання скопійовано');
   };
 
   return (

@@ -231,17 +231,21 @@ export const AdminProductsTab = () => {
     if (!toMigrate.length) return;
     setMigrating(true);
     try {
-      const batch = writeBatch(db);
-      toMigrate.forEach((p) => {
-        const finalPrice = typeof priceMap[p.id] === 'number' ? priceMap[p.id] : p.legacyPrice!;
-        batch.set(
-          doc(db, 'product_prices', p.id),
-          { price: finalPrice, updatedAt: Timestamp.now() },
-          { merge: true }
-        );
-        batch.update(doc(db, 'products', p.id), { price: deleteField() });
-      });
-      await batch.commit();
+      // Chunk into batches of 200 products (400 writes < Firestore 500-op limit)
+      for (let i = 0; i < toMigrate.length; i += 200) {
+        const chunk = toMigrate.slice(i, i + 200);
+        const batch = writeBatch(db);
+        chunk.forEach((p) => {
+          const finalPrice = typeof priceMap[p.id] === 'number' ? priceMap[p.id] : p.legacyPrice!;
+          batch.set(
+            doc(db, 'product_prices', p.id),
+            { price: finalPrice, updatedAt: Timestamp.now() },
+            { merge: true }
+          );
+          batch.update(doc(db, 'products', p.id), { price: deleteField() });
+        });
+        await batch.commit();
+      }
       toast.success(`Перенесено ${toMigrate.length} цін у захищену колекцію!`);
     } catch (err) {
       console.error('Migration error:', err);
@@ -407,7 +411,10 @@ export const AdminProductsTab = () => {
     if (currentSizes.includes(size)) {
       setNewProduct({ ...newProduct, sizes: currentSizes.filter((s) => s !== size) });
     } else {
-      setNewProduct({ ...newProduct, sizes: [...currentSizes, size].sort() });
+      setNewProduct({
+        ...newProduct,
+        sizes: [...currentSizes, size].sort((a, b) => Number(a) - Number(b)),
+      });
     }
   };
 
@@ -431,8 +438,18 @@ export const AdminProductsTab = () => {
   const handleSaveBulk = async () => {
     setSavingBulk(true);
     try {
-      const batch = writeBatch(db);
+      let batch = writeBatch(db);
+      let opsInBatch = 0;
       let changed = 0;
+
+      const flushIfNeeded = async () => {
+        if (opsInBatch >= 400) {
+          await batch.commit();
+          batch = writeBatch(db);
+          opsInBatch = 0;
+        }
+      };
+
       for (const p of products) {
         const d = bulkDrafts[p.id];
         if (!d) continue;
@@ -448,6 +465,7 @@ export const AdminProductsTab = () => {
             inStock: d.inStock,
             badge: d.badge,
           });
+          opsInBatch += 1;
           changed += 1;
         }
         if (priceChanged) {
@@ -456,13 +474,15 @@ export const AdminProductsTab = () => {
             { price: Math.max(0, Number(d.price) || 0), updatedAt: Timestamp.now() },
             { merge: true }
           );
+          opsInBatch += 1;
           changed += 1;
         }
+        await flushIfNeeded();
       }
       if (changed === 0) {
         toast.info('Змін не виявлено');
       } else {
-        await batch.commit();
+        if (opsInBatch > 0) await batch.commit();
         toast.success('Масові зміни збережено!');
       }
       setBulkMode(false);
@@ -508,7 +528,8 @@ export const AdminProductsTab = () => {
         toast.error('Файл порожній');
         return;
       }
-      const batch = writeBatch(db);
+      let batch = writeBatch(db);
+      let opsInBatch = 0;
       let updated = 0;
 
       for (let i = 1; i < lines.length; i++) {
@@ -530,18 +551,25 @@ export const AdminProductsTab = () => {
           inStock,
           badge,
         });
+        opsInBatch += 1;
         if (!isNaN(price) && price >= 0) {
           batch.set(
             doc(db, 'product_prices', match.id),
             { price, updatedAt: Timestamp.now() },
             { merge: true }
           );
+          opsInBatch += 1;
         }
         updated += 1;
+        if (opsInBatch >= 400) {
+          await batch.commit();
+          batch = writeBatch(db);
+          opsInBatch = 0;
+        }
       }
 
       if (updated > 0) {
-        await batch.commit();
+        if (opsInBatch > 0) await batch.commit();
         toast.success(`Оновлено ${updated} товарів з CSV`);
       } else {
         toast.error('Не знайдено збігів за ID або назвою моделі');

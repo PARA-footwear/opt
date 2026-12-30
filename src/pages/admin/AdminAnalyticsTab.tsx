@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { BarChart3, TrendingUp, Users, Package, Award, Megaphone } from 'lucide-react';
 import { AVAILABLE_SIZES, type Order, type UserProfile } from '../../types';
 import { useCurrency } from '../../context/SettingsContext';
+import { normalizePhone } from '../../firebase';
 
 export const AdminAnalyticsTab = ({
   orders,
@@ -36,7 +37,8 @@ export const AdminAnalyticsTab = ({
     >();
 
     for (const o of validOrders) {
-      const cKey = o.customer?.phone || o.customer?.uid || 'unknown';
+      const normPhone = o.customer?.phone ? normalizePhone(o.customer.phone) : '';
+      const cKey = o.customer?.uid || normPhone || 'unknown';
       const existingClient = clientMap.get(cKey) || {
         name: o.customer?.name || 'Клієнт',
         phone: o.customer?.phone || '',

@@ -46,12 +46,20 @@ export const ProductModal = ({
   const unitPrice = effectivePrice ?? 0;
 
   const nextImage = () => {
+    if (!product.images.length) return;
     setActiveImage((prev) => (prev + 1) % product.images.length);
   };
 
   const prevImage = () => {
+    if (!product.images.length) return;
     setActiveImage((prev) => (prev - 1 + product.images.length) % product.images.length);
   };
+
+  useEffect(() => {
+    setActiveImage(0);
+    setIsZoomed(false);
+    setIndividualQuantities(product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {}));
+  }, [product.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

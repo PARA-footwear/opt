@@ -39,6 +39,8 @@ export const ClientOrders = ({
       orderBy('createdAt', 'desc')
     );
 
+    let fallbackUnsub: (() => void) | null = null;
+
     const unsubscribe = onSnapshot(
       q,
       (snap) => {
@@ -49,17 +51,24 @@ export const ClientOrders = ({
         console.warn('Orders query error (may need composite index):', err.message);
         // Fallback without orderBy if Firestore composite index isn't created yet
         const fallbackQ = query(collection(db, 'orders'), where('customer.uid', '==', user.uid));
-        onSnapshot(fallbackQ, (snap) => {
-          const list = snap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Order) }))
-            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-          setOrders(list);
-          setLoading(false);
-        });
+        fallbackUnsub = onSnapshot(
+          fallbackQ,
+          (snap) => {
+            const list = snap.docs
+              .map((d) => ({ id: d.id, ...(d.data() as Order) }))
+              .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+            setOrders(list);
+            setLoading(false);
+          },
+          () => setLoading(false)
+        );
       }
     );
 
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      if (fallbackUnsub) fallbackUnsub();
+    };
   }, [user]);
 
   if (!user || !canViewPrices) {

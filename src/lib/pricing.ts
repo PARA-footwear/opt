@@ -2,6 +2,7 @@ import type { VolumeDiscountTier } from '../types';
 
 export function getEffectivePrice(basePrice: number | undefined, vipDiscount = 0): number | undefined {
   if (typeof basePrice !== 'number') return undefined;
+  if (basePrice <= 0) return 0;
   if (!vipDiscount || vipDiscount <= 0) return basePrice;
   return Math.max(1, Number((basePrice - vipDiscount).toFixed(2)));
 }

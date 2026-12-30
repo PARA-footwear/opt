@@ -66,6 +66,11 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
         ttn,
         ...(ttn && order.status === 'confirmed' ? { status: 'shipped' } : {}),
       });
+      setTtnDrafts((prev) => {
+        const next = { ...prev };
+        delete next[order.id!];
+        return next;
+      });
       toast.success('ТТН збережено');
     } catch {
       toast.error('Помилка збереження ТТН');

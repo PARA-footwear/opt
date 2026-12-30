@@ -121,7 +121,7 @@ export const OrderEditMatrix: React.FC<OrderEditMatrixProps> = ({ order, onClose
       }
     }
 
-    if (nextItems.length === 0 || totals.total <= 0) {
+    if (nextItems.length === 0) {
       toast.error('У замовленні має залишитися хоча б 1 пара. Якщо замовлення скасовано — змініть статус на «Скасовано».');
       return;
     }
