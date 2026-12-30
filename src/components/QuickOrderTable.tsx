@@ -150,12 +150,12 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                   onClick={() => onOpenProduct(product)}
                   className="flex items-center gap-3 text-left min-w-0 flex-1"
                 >
-                  <div className="w-12 h-15 bg-[#F3F3F1] overflow-hidden shrink-0 flex items-center justify-center">
+                  <div className="w-12 h-12 bg-[#F3F3F1] overflow-hidden shrink-0">
                     {product.images[0] && (
                       <img
                         src={product.images[0]}
                         alt={product.name}
-                        className="w-full h-full object-contain p-1"
+                        className="w-full h-full object-cover"
                         referrerPolicy="no-referrer"
                       />
                     )}
@@ -338,12 +338,12 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                       onClick={() => onOpenProduct(product)}
                       className="flex items-center gap-3 text-left group"
                     >
-                      <div className="w-11 h-14 bg-[#F3F3F1] overflow-hidden shrink-0 flex items-center justify-center">
+                      <div className="w-11 h-11 bg-[#F3F3F1] overflow-hidden shrink-0">
                         {product.images[0] && (
                           <img
                             src={product.images[0]}
                             alt={product.name}
-                            className="w-full h-full object-contain p-1"
+                            className="w-full h-full object-cover"
                             referrerPolicy="no-referrer"
                           />
                         )}

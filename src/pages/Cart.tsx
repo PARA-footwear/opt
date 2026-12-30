@@ -297,11 +297,11 @@ export const Cart = ({
                         className="flex items-center justify-between gap-4 cursor-pointer"
                       >
                         <div className="flex items-center gap-4 min-w-0">
-                          <div className="w-16 h-20 bg-[#F3F3F1] overflow-hidden shrink-0 flex items-center justify-center">
+                          <div className="w-16 h-16 bg-[#F3F3F1] overflow-hidden shrink-0">
                             <img
                               src={group.image}
                               alt={group.name}
-                              className="w-full h-full object-contain p-1.5"
+                              className="w-full h-full object-cover"
                               referrerPolicy="no-referrer"
                             />
                           </div>

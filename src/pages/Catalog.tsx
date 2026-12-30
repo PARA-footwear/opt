@@ -336,24 +336,30 @@ export const Catalog = ({
         <div className="lg:col-span-6">
           <div
             onClick={() => heroProduct && handleOpenProduct(heroProduct)}
-            className="bg-[#F3F3F1] aspect-[4/3] sm:aspect-[16/10] lg:aspect-[5/4] flex items-center justify-center relative overflow-hidden cursor-pointer group"
+            className="bg-[#F3F3F1] aspect-square sm:aspect-[4/3] lg:aspect-[5/4] relative overflow-hidden cursor-pointer group border border-[#E5E5E2]"
           >
             {heroProduct?.images?.[0] ? (
               <img
                 src={heroProduct.images[0]}
                 alt={heroProduct.name}
-                className="w-full h-full object-contain p-8 sm:p-12 transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <span className="font-display text-2xl tracking-[-0.03em] text-[#6E6E6B]">
-                BRAXTON.OPT
-              </span>
+              <div className="w-full h-full flex items-center justify-center">
+                <span className="font-display text-2xl tracking-[-0.03em] text-[#6E6E6B]">
+                  BRAXTON.OPT
+                </span>
+              </div>
             )}
             {heroProduct && (
-              <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
-                <span>{heroProduct.name}</span>
-                <span>{heroProduct.category}</span>
+              <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] uppercase tracking-[0.08em] text-[#111111]">
+                <span className="bg-white/90 px-2 py-0.5 border border-[#E5E5E2]">
+                  {heroProduct.name}
+                </span>
+                <span className="bg-white/90 px-2 py-0.5 border border-[#E5E5E2] text-[#6E6E6B]">
+                  {heroProduct.category}
+                </span>
               </div>
             )}
           </div>

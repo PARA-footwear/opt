@@ -37,14 +37,14 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
       onMouseLeave={() => setHovered(false)}
     >
       {/* Studio Image Surface */}
-      <div className="aspect-[4/5] bg-[#F3F3F1] relative overflow-hidden flex items-center justify-center">
+      <div className="aspect-square bg-[#F3F3F1] relative overflow-hidden">
         {activeImg && (
           <img
             src={activeImg}
             alt={product.name}
             loading="lazy"
             className={cn(
-              'w-full h-full object-contain p-4 sm:p-6 transition-transform duration-500 ease-out group-hover:scale-[1.03]',
+              'w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]',
               !product.inStock && 'opacity-50'
             )}
             referrerPolicy="no-referrer"

@@ -255,10 +255,10 @@ export const ProductModal = ({
 
         <div className="grid md:grid-cols-2 max-h-[90vh] overflow-y-auto overflow-x-hidden">
           {/* Gallery */}
-          <div className="bg-[#F3F3F1] flex flex-col relative group/gallery border-b md:border-b-0 md:border-r border-[#E5E5E2] w-full overflow-hidden">
+          <div className="bg-white flex flex-col relative group/gallery border-b md:border-b-0 md:border-r border-[#E5E5E2] w-full overflow-hidden">
             <div className="relative w-full">
               <motion.div
-                className="w-full aspect-square md:aspect-[4/5] overflow-hidden flex items-center justify-center p-6 relative cursor-zoom-in touch-pan-y"
+                className="w-full aspect-square overflow-hidden flex items-center justify-center relative cursor-zoom-in touch-pan-y"
                 onPanEnd={(_, info) => {
                   if (product.images.length <= 1) return;
                   if (info.offset.x < -50) nextImage();
@@ -332,7 +332,7 @@ export const ProductModal = ({
                     <img
                       src={img}
                       alt=""
-                      className="max-w-full max-h-full object-contain p-0.5"
+                      className="w-full h-full object-cover"
                       referrerPolicy="no-referrer"
                     />
                   </button>
