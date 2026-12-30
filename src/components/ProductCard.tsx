@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Lock, Pencil, ArrowDownToLine, Eye, EyeOff, Flame } from 'lucide-react';
+import { Lock, Pencil, ArrowDownToLine, Eye, EyeOff, Flame, MoreVertical, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { db, doc, updateDoc } from '../firebase';
@@ -20,6 +20,7 @@ export const ProductCard: React.FC<{
   const [hovered, setHovered] = useState(false);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [busyAction, setBusyAction] = useState(false);
+  const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const swipedRef = useRef(false);
 
@@ -30,6 +31,7 @@ export const ProductCard: React.FC<{
     try {
       const next = !product.inStock;
       await updateDoc(doc(db, 'products', product.id), { inStock: next });
+      setMobileActionsOpen(false);
       toast.success(next ? `${product.name}: в наявності` : `${product.name}: немає в наявності`);
     } catch {
       toast.error('Помилка оновлення наявності');
@@ -48,6 +50,7 @@ export const ProductCard: React.FC<{
         pushedToBottom: next,
         ...(next && product.badge === 'hit' ? { badge: 'none' } : {}),
       });
+      setMobileActionsOpen(false);
       toast.success(next ? `${product.name}: опущено в самий низ` : `${product.name}: повернуто в каталог`);
     } catch {
       toast.error('Помилка зміни позиції');
@@ -66,6 +69,7 @@ export const ProductCard: React.FC<{
         badge: nextIsHit ? 'hit' : 'none',
         ...(nextIsHit ? { pushedToBottom: false } : {}),
       });
+      setMobileActionsOpen(false);
       toast.success(nextIsHit ? `${product.name}: додано в Хіти (топ)` : `${product.name}: прибрано з Хітів`);
     } catch {
       toast.error('Помилка оновлення бейджа');
@@ -105,6 +109,10 @@ export const ProductCard: React.FC<{
   };
 
   const handleCardClick = () => {
+    if (mobileActionsOpen) {
+      setMobileActionsOpen(false);
+      return;
+    }
     if (swipedRef.current) {
       swipedRef.current = false;
       return;
@@ -165,88 +173,119 @@ export const ProductCard: React.FC<{
           )
         )}
 
-        {/* Admin quick-action toolbar (Hit, Push to bottom, Stock toggle, Edit link) */}
+        {/* Admin quick-action toolbar (collapsed to a single trigger on mobile to prevent accidental taps) */}
         {isAdmin && (
           <div
             onClick={(e) => e.stopPropagation()}
             className={cn(
               'absolute top-2 right-2 z-10 flex items-center gap-1 p-1 rounded-full bg-zinc-900/85 backdrop-blur-sm shadow-md transition-opacity duration-150',
-              product.pushedToBottom
+              mobileActionsOpen || product.pushedToBottom
                 ? 'opacity-100'
-                : 'opacity-95 sm:opacity-0 sm:group-hover:opacity-100'
+                : 'opacity-90 sm:opacity-0 sm:group-hover:opacity-100'
             )}
           >
-            <button
-              type="button"
-              disabled={busyAction}
-              onClick={handleQuickToggleHit}
-              className={cn(
-                'p-1.5 rounded-full transition-colors disabled:opacity-40',
-                product.badge === 'hit'
-                  ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
-                  : 'text-zinc-200 hover:bg-white/15 hover:text-amber-300'
-              )}
-              title={product.badge === 'hit' ? 'Прибрати з Хітів' : 'Зробити Хітом (підняти в топ)'}
-            >
-              <Flame className="w-3.5 h-3.5" />
-            </button>
+            {/* Mobile single-button toggle when collapsed */}
+            {!mobileActionsOpen && (
+              <button
+                type="button"
+                onClick={() => setMobileActionsOpen(true)}
+                className={cn(
+                  'sm:hidden p-1.5 rounded-full transition-colors',
+                  product.pushedToBottom ? 'bg-indigo-500 text-white' : 'text-zinc-100'
+                )}
+                aria-label="Швидкі дії адміна"
+                title="Швидкі дії адміна"
+              >
+                <MoreVertical className="w-3.5 h-3.5" />
+              </button>
+            )}
 
-            <button
-              type="button"
-              disabled={busyAction}
-              onClick={handleQuickToggleBottom}
-              className={cn(
-                'p-1.5 rounded-full transition-colors disabled:opacity-40',
-                product.pushedToBottom
-                  ? 'bg-indigo-500 text-white hover:bg-indigo-400'
-                  : 'text-zinc-200 hover:bg-white/15 hover:text-indigo-300'
-              )}
-              title={
-                product.pushedToBottom
-                  ? 'Повернути модель з низу в основний список'
-                  : 'Опустити модель в самий низ вітрини'
-              }
-            >
-              <ArrowDownToLine className="w-3.5 h-3.5" />
-            </button>
+            {/* Action buttons: always rendered on desktop (sm:flex), revealed on mobile only when expanded */}
+            <div className={cn('items-center gap-1', mobileActionsOpen ? 'flex' : 'hidden sm:flex')}>
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={handleQuickToggleHit}
+                className={cn(
+                  'p-1.5 rounded-full transition-colors disabled:opacity-40',
+                  product.badge === 'hit'
+                    ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
+                    : 'text-zinc-200 hover:bg-white/15 hover:text-amber-300'
+                )}
+                title={product.badge === 'hit' ? 'Прибрати з Хітів' : 'Зробити Хітом (підняти в топ)'}
+              >
+                <Flame className="w-3.5 h-3.5" />
+              </button>
 
-            <button
-              type="button"
-              disabled={busyAction}
-              onClick={handleQuickToggleStock}
-              className={cn(
-                'p-1.5 rounded-full transition-colors disabled:opacity-40',
-                product.inStock
-                  ? 'text-emerald-400 hover:bg-white/15'
-                  : 'bg-red-500 text-white hover:bg-red-400'
-              )}
-              title={product.inStock ? 'Прибрати з наявності' : 'Повернути в наявність'}
-            >
-              {product.inStock ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            </button>
-
-            <Link
-              to={`/admin?edit=${encodeURIComponent(product.id)}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (
-                  onQuickEdit &&
-                  !e.metaKey &&
-                  !e.ctrlKey &&
-                  !e.shiftKey &&
-                  !e.altKey &&
-                  e.button === 0
-                ) {
-                  e.preventDefault();
-                  onQuickEdit(product);
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={handleQuickToggleBottom}
+                className={cn(
+                  'p-1.5 rounded-full transition-colors disabled:opacity-40',
+                  product.pushedToBottom
+                    ? 'bg-indigo-500 text-white hover:bg-indigo-400'
+                    : 'text-zinc-200 hover:bg-white/15 hover:text-indigo-300'
+                )}
+                title={
+                  product.pushedToBottom
+                    ? 'Повернути модель з низу в основний список'
+                    : 'Опустити модель в самий низ вітрини'
                 }
-              }}
-              onAuxClick={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-full text-zinc-200 hover:bg-white/15 hover:text-white transition-colors"
-              title="Швидке редагування (фото, ціна, налаштування) • коліщатко — повна адмінка"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </Link>
+              >
+                <ArrowDownToLine className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={handleQuickToggleStock}
+                className={cn(
+                  'p-1.5 rounded-full transition-colors disabled:opacity-40',
+                  product.inStock
+                    ? 'text-emerald-400 hover:bg-white/15'
+                    : 'bg-red-500 text-white hover:bg-red-400'
+                )}
+                title={product.inStock ? 'Прибрати з наявності' : 'Повернути в наявність'}
+              >
+                {product.inStock ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              </button>
+
+              <Link
+                to={`/admin?edit=${encodeURIComponent(product.id)}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMobileActionsOpen(false);
+                  if (
+                    onQuickEdit &&
+                    !e.metaKey &&
+                    !e.ctrlKey &&
+                    !e.shiftKey &&
+                    !e.altKey &&
+                    e.button === 0
+                  ) {
+                    e.preventDefault();
+                    onQuickEdit(product);
+                  }
+                }}
+                onAuxClick={(e) => e.stopPropagation()}
+                className="p-1.5 rounded-full text-zinc-200 hover:bg-white/15 hover:text-white transition-colors"
+                title="Швидке редагування (фото, ціна, налаштування) • коліщатко — повна адмінка"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </Link>
+
+              {mobileActionsOpen && (
+                <button
+                  type="button"
+                  onClick={() => setMobileActionsOpen(false)}
+                  className="sm:hidden p-1.5 rounded-full text-zinc-400 hover:text-white"
+                  aria-label="Закрити меню дій"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         )}
 
