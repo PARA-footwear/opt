@@ -248,7 +248,7 @@ export const Catalog = ({
                 ) : (
                   <>
                     <Lock className="w-3.5 h-3.5" />
-                    <span>B2B Showroom • {inStockCount} моделей в наявності</span>
+                    <span>B2B Showroom • <span className="tabular-nums">{inStockCount}</span> моделей в наявності</span>
                   </>
                 )}
               </div>
@@ -331,13 +331,13 @@ export const Catalog = ({
         </div>
       ) : (
         /* Approved Partner Strip */
-        <div className="bg-zinc-950 text-white rounded-3xl px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-lg shadow-zinc-950/10">
+        <div className="bg-zinc-950 text-white rounded-2xl sm:rounded-3xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <span className="font-black tracking-tight text-sm text-white">
               Оптовий кабінет
             </span>
             <span className="text-zinc-500">•</span>
-            <span className="text-zinc-300 font-semibold">
+            <span className="text-zinc-300 font-semibold tabular-nums">
               Курс: <strong className="text-white">{rate.toFixed(2)} грн/$</strong>
             </span>
           </div>
@@ -345,9 +345,9 @@ export const Catalog = ({
           <button
             type="button"
             onClick={() => setPdfModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors duration-150"
           >
-            <FileDown className="w-3.5 h-3.5" />
+            <FileDown className="w-3.5 h-3.5 shrink-0" />
             <span>PDF-прайс</span>
           </button>
         </div>
@@ -357,18 +357,20 @@ export const Catalog = ({
       <div className="space-y-3">
         <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Пошук моделі, артикулу, категорії..."
-              className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white border border-gray-200 focus:border-zinc-900 outline-none text-sm transition-all shadow-sm"
+              className="w-full h-10 pl-10 pr-9 rounded-xl bg-white border border-gray-200 focus:border-zinc-900 outline-none text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors duration-150 shadow-sm"
             />
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-900 transition-colors duration-150"
+                aria-label="Очистити пошук"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -377,31 +379,31 @@ export const Catalog = ({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* View Mode Switcher */}
-            <div className="inline-flex bg-white border border-gray-200 p-1 rounded-xl shadow-sm">
+            <div className="inline-flex items-center h-10 bg-white border border-gray-200 p-1 rounded-xl shadow-sm">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
                 className={cn(
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
+                  'inline-flex items-center justify-center gap-1.5 h-full px-3 rounded-lg text-xs font-bold transition-colors duration-150',
                   viewMode === 'grid'
                     ? 'bg-zinc-950 text-white shadow-sm'
-                    : 'text-gray-500 hover:text-black'
+                    : 'text-zinc-600 hover:text-zinc-950'
                 )}
               >
-                <LayoutGrid className="w-3.5 h-3.5" />
+                <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
                 <span>Вітрина</span>
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
                 className={cn(
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
+                  'inline-flex items-center justify-center gap-1.5 h-full px-3 rounded-lg text-xs font-bold transition-colors duration-150',
                   viewMode === 'table'
                     ? 'bg-zinc-950 text-white shadow-sm'
-                    : 'text-gray-500 hover:text-black'
+                    : 'text-zinc-600 hover:text-zinc-950'
                 )}
               >
-                <Table2 className="w-3.5 h-3.5" />
+                <Table2 className="w-3.5 h-3.5 shrink-0" />
                 <span>Швидкий прайс</span>
               </button>
             </div>
@@ -410,10 +412,10 @@ export const Catalog = ({
               type="button"
               onClick={() => setOnlyInStock((v) => !v)}
               className={cn(
-                'px-3.5 py-2 rounded-xl text-xs font-bold border transition-all shadow-sm',
+                'inline-flex items-center justify-center h-10 px-3.5 rounded-xl text-xs font-bold border transition-colors duration-150 shadow-sm',
                 onlyInStock
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
+                  ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                  : 'bg-white text-zinc-700 border-gray-200 hover:border-zinc-400 hover:text-zinc-950'
               )}
             >
               Тільки в наявності
@@ -423,7 +425,7 @@ export const Catalog = ({
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'name' | 'price-asc' | 'price-desc')}
-                className="px-3 py-2 rounded-xl text-xs font-bold bg-white border border-gray-200 outline-none focus:border-zinc-900 shadow-sm"
+                className="h-10 px-3 rounded-xl text-xs font-bold text-zinc-800 bg-white border border-gray-200 hover:border-zinc-400 outline-none focus:border-zinc-900 transition-colors duration-150 shadow-sm"
               >
                 <option value="name">За назвою</option>
                 <option value="price-asc">Дешевші спочатку</option>
@@ -434,16 +436,17 @@ export const Catalog = ({
         </div>
 
         {/* Categories */}
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
           {['Всі', ...CATEGORIES].map((cat) => (
             <button
               key={cat}
+              type="button"
               onClick={() => setActiveCategory(cat)}
               className={cn(
-                'px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition-all',
+                'inline-flex items-center justify-center h-9 px-4 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap border transition-colors duration-150 shrink-0',
                 activeCategory === cat
-                  ? 'bg-zinc-950 text-white shadow-md shadow-zinc-950/15'
-                  : 'bg-white text-gray-600 border border-gray-200/80 hover:border-zinc-400'
+                  ? 'bg-zinc-950 text-white border-zinc-950 shadow-sm'
+                  : 'bg-white text-zinc-700 border-gray-200 hover:border-zinc-400 hover:text-zinc-950'
               )}
             >
               {cat}

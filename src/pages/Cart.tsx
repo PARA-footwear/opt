@@ -287,11 +287,11 @@ export const Cart = ({
                       className="flex items-center justify-between p-3 md:p-4 bg-gray-50/50 border-b border-gray-100 cursor-pointer hover:bg-gray-100/50 transition-colors gap-2"
                     >
                       <div className="flex items-center gap-3 md:gap-4 min-w-0">
-                        <div className="w-12 h-12 md:w-14 md:h-14 bg-gray-50 rounded-xl overflow-hidden shrink-0 border border-gray-100 flex items-center justify-center">
+                        <div className="w-12 h-12 md:w-14 md:h-14 bg-gray-50 rounded-xl overflow-hidden shrink-0 border border-gray-200/80">
                           <img
                             src={group.image}
                             alt={group.name}
-                            className="max-w-full max-h-full object-contain"
+                            className="block w-full h-full object-cover object-center"
                             referrerPolicy="no-referrer"
                           />
                         </div>
@@ -313,11 +313,11 @@ export const Cart = ({
                       </div>
 
                       <div className="flex items-center gap-2 md:gap-4 shrink-0">
-                        <div className="text-right">
+                        <div className="text-right tabular-nums">
                           <div className="text-sm md:text-base font-black text-gray-900">
                             ${groupTotal}
                           </div>
-                          <div className="text-[10px] text-gray-400 font-medium">
+                          <div className="text-[11px] text-zinc-500 font-medium">
                             {formatUAH(groupTotal)}
                           </div>
                         </div>
@@ -599,7 +599,7 @@ export const Cart = ({
               </div>
             )}
 
-            <div className="space-y-3.5 mb-6">
+            <div className="space-y-3.5 mb-6 tabular-nums">
               <div className="flex justify-between text-gray-400 text-sm">
                 <span>Всього пар</span>
                 <span className="font-bold text-white">{totalQuantity}</span>

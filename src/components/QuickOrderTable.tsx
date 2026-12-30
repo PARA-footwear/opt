@@ -159,12 +159,12 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                   onClick={() => onOpenProduct(product)}
                   className="flex items-center gap-3 text-left min-w-0 flex-1"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0">
                     {product.images[0] && (
                       <img
                         src={product.images[0]}
                         alt={product.name}
-                        className="max-w-full max-h-full object-contain p-0.5"
+                        className="block w-full h-full object-cover object-center"
                         referrerPolicy="no-referrer"
                       />
                     )}
@@ -192,13 +192,13 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                   </div>
                 </button>
 
-                <div className="text-right shrink-0">
+                <div className="text-right shrink-0 tabular-nums">
                   {canViewPrices && typeof effPrice === 'number' ? (
                     <>
                       <div className="text-base font-black text-zinc-950 leading-none">
                         ${effPrice}
                       </div>
-                      <div className="text-[10px] text-gray-400 font-semibold mt-0.5">
+                      <div className="text-[11px] text-zinc-500 font-semibold mt-0.5">
                         {formatUAH(effPrice)}
                       </div>
                     </>
@@ -371,12 +371,12 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                         onClick={() => onOpenProduct(product)}
                         className="flex items-center gap-3 text-left group"
                       >
-                        <div className="w-11 h-11 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0 flex items-center justify-center">
+                        <div className="w-11 h-11 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden shrink-0">
                           {product.images[0] && (
                             <img
                               src={product.images[0]}
                               alt={product.name}
-                              className="max-w-full max-h-full object-contain"
+                              className="block w-full h-full object-cover object-center"
                               referrerPolicy="no-referrer"
                             />
                           )}
@@ -405,11 +405,11 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                       </button>
                     </td>
 
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
                       {canViewPrices && typeof effPrice === 'number' ? (
                         <div>
                           <div className="font-black text-gray-900">${effPrice}</div>
-                          <div className="text-[10px] text-gray-400">{formatUAH(effPrice)}</div>
+                          <div className="text-[11px] text-zinc-500 font-medium">{formatUAH(effPrice)}</div>
                         </div>
                       ) : (
                         <button
@@ -466,7 +466,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                       )}
                     </td>
 
-                    <td className="py-2 px-3 text-right whitespace-nowrap">
+                    <td className="py-2 px-3 text-right whitespace-nowrap tabular-nums">
                       {rowPairs > 0 ? (
                         <div>
                           <div className="font-black text-emerald-700">{rowPairs} пар</div>

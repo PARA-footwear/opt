@@ -8,7 +8,6 @@ import {
   Lock,
   Clock,
   ClipboardList,
-  Sparkles,
   Download,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -27,7 +26,6 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
     isAdmin,
     canViewPrices,
     isAccessExpired,
-    vipDiscount,
     loading,
     openAccessModal,
   } = useAuth();
@@ -62,20 +60,20 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
           </Link>
 
           {canViewPrices && (
-            <div className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100 text-[11px] font-bold text-zinc-600">
+            <div className="hidden lg:inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-zinc-100 border border-zinc-200/70 text-[11px] font-bold text-zinc-700 tabular-nums">
               <span>$1 = {rate.toFixed(2)} ₴</span>
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+        <div className="flex items-center gap-2">
           {installPrompt && (
             <button
               onClick={handleInstallPwa}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold transition-colors"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold transition-colors duration-150"
               title="Встановити як додаток на телефон/ПК"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4 shrink-0" />
               <span>Додаток</span>
             </button>
           )}
@@ -83,9 +81,9 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
           {!loading && isAdmin && (
             <Link
               to="/admin"
-              className="flex items-center gap-2 px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl transition-colors font-bold text-xs sm:text-sm"
+              className="inline-flex items-center justify-center gap-2 h-10 px-3.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl transition-colors duration-150 font-bold text-xs sm:text-sm"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Адмін</span>
             </Link>
           )}
@@ -93,9 +91,9 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
           {!loading && user && !isAdmin && !canViewPrices && (
             <button
               onClick={() => openAccessModal('register')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-xl text-xs font-bold transition-colors duration-150"
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">
                 {isAccessExpired ? 'Доступ завершився' : 'Очікує доступу'}
               </span>
@@ -106,10 +104,10 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
           {!loading && user && canViewPrices && !isAdmin && (
             <Link
               to="/orders"
-              className="flex items-center gap-2 px-3 py-2 hover:bg-gray-100 rounded-xl transition-colors text-gray-700 font-semibold"
+              className="inline-flex items-center justify-center gap-2 h-10 px-3 hover:bg-zinc-100 rounded-xl transition-colors duration-150 text-zinc-700 hover:text-zinc-950 font-semibold"
               title="Мої замовлення"
             >
-              <ClipboardList className="w-5 h-5" />
+              <ClipboardList className="w-4 h-4 shrink-0" />
               <span className="hidden md:inline text-sm">Замовлення</span>
             </Link>
           )}
@@ -117,12 +115,12 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
           {canViewPrices ? (
             <Link
               to="/cart"
-              className="relative p-2.5 bg-zinc-950 hover:bg-zinc-800 text-white rounded-xl transition-all shadow-sm group"
+              className="relative inline-flex items-center justify-center w-10 h-10 bg-zinc-950 hover:bg-zinc-800 text-white rounded-xl transition-colors duration-150 shadow-sm group"
               title="Кошик"
             >
-              <ShoppingCart className="w-5 h-5" />
+              <ShoppingCart className="w-4 h-4" />
               {cartCount > 0 && (
-                <span className="absolute -top-2 -right-2 bg-emerald-500 text-zinc-950 text-[10px] font-black min-w-5 h-5 px-1 flex items-center justify-center rounded-full shadow-lg border-2 border-white">
+                <span className="absolute -top-1.5 -right-1.5 bg-emerald-500 text-zinc-950 text-[10px] font-black tabular-nums min-w-5 h-5 px-1 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
                   {cartCount}
                 </span>
               )}
@@ -132,9 +130,9 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
             !user && (
               <button
                 onClick={() => openAccessModal('register')}
-                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-zinc-950 text-white rounded-xl hover:bg-zinc-800 transition-all font-bold text-xs sm:text-sm shadow-sm"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 sm:px-4 bg-zinc-950 text-white rounded-xl hover:bg-zinc-800 transition-colors duration-150 font-bold text-xs sm:text-sm shadow-sm"
               >
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-3.5 h-3.5 shrink-0" />
                 <span>Відкрити ціни</span>
               </button>
             )
@@ -148,19 +146,19 @@ export const Navbar = ({ cartCount }: { cartCount: number }) => {
             (user ? (
               <button
                 onClick={logout}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 hover:bg-gray-100 rounded-xl transition-colors text-gray-500 font-medium"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-2.5 sm:px-3 hover:bg-zinc-100 rounded-xl transition-colors duration-150 text-zinc-600 hover:text-zinc-950 font-medium"
                 title={profile?.displayName || profile?.phone || 'Вийти'}
               >
-                <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
+                <LogOut className="w-4 h-4 shrink-0" />
                 <span className="hidden sm:inline text-sm">Вийти</span>
               </button>
             ) : (
               <button
                 onClick={() => openAccessModal('login')}
-                className="flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-900 rounded-xl transition-all font-semibold text-xs sm:text-sm"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 rounded-xl transition-colors duration-150 font-semibold text-xs sm:text-sm"
                 title="Увійти"
               >
-                <LogIn className="w-4 h-4" />
+                <LogIn className="w-4 h-4 shrink-0" />
                 <span>Увійти</span>
               </button>
             ))}

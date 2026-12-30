@@ -20,6 +20,7 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
   const badge =
     product.badge && product.badge !== 'none' ? PRODUCT_BADGE_META[product.badge] : null;
   const effectivePrice = getEffectivePrice(product.price, vipDiscount);
+  const sortedSizes = [...product.sizes].sort((a, b) => Number(a) - Number(b));
   const hasVipDiscount =
     canViewPrices &&
     vipDiscount > 0 &&
@@ -32,7 +33,7 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
       layout
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group cursor-pointer bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/70 hover:border-zinc-900/20 hover:shadow-xl hover:shadow-zinc-900/5 transition-all duration-300 flex flex-col"
+      className="group cursor-pointer bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/80 hover:border-zinc-900/25 hover:shadow-xl hover:shadow-zinc-900/5 transition-all duration-200 flex flex-col h-full"
       onClick={() => onOpen(product)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -62,15 +63,15 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
 
         {/* Photo count indicator */}
         {product.images.length > 1 && (
-          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 bg-black/30 backdrop-blur-sm px-2 py-1 rounded-full">
+          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex gap-1 bg-black/45 backdrop-blur-sm ring-1 ring-white/20 px-2 py-1 rounded-full">
             {product.images.slice(0, 5).map((_, idx) => (
               <span
                 key={idx}
                 className={cn(
-                  'w-1.5 h-1.5 rounded-full transition-all',
+                  'w-1.5 h-1.5 rounded-full transition-all duration-200',
                   (hovered && idx === 1) || (!hovered && idx === 0)
                     ? 'bg-white w-3'
-                    : 'bg-white/50'
+                    : 'bg-white/60'
                 )}
               />
             ))}
@@ -86,20 +87,20 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
         )}
       </div>
 
-      <div className="p-3 sm:p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+      <div className="p-3 sm:p-3.5 space-y-2 flex-1 flex flex-col justify-between">
         <div>
-          <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">
+          <p className="text-[10px] text-zinc-500 uppercase tracking-widest font-bold">
             {product.category}
           </p>
           <div className="flex justify-between items-start gap-2 mt-0.5">
-            <h3 className="text-sm md:text-base font-extrabold text-zinc-900 leading-tight">
+            <h3 className="text-sm md:text-base font-extrabold text-zinc-900 leading-snug break-words min-w-0">
               {product.name}
             </h3>
             {canViewPrices && typeof effectivePrice === 'number' ? (
-              <div className="text-right shrink-0">
+              <div className="text-right shrink-0 tabular-nums">
                 <div className="flex items-baseline justify-end gap-1">
                   {hasVipDiscount && (
-                    <span className="text-[11px] text-zinc-400 line-through font-medium">
+                    <span className="text-[11px] text-zinc-500 line-through font-medium">
                       ${product.price}
                     </span>
                   )}
@@ -112,7 +113,7 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
                     ${effectivePrice}
                   </span>
                 </div>
-                <div className="text-[10px] md:text-xs text-zinc-400 font-semibold mt-0.5">
+                <div className="text-[11px] text-zinc-500 font-semibold mt-0.5">
                   {formatUAH(effectivePrice)}
                 </div>
               </div>
@@ -125,13 +126,12 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
           </div>
         </div>
 
-        {product.sizes.length > 0 && (
-          <div className="pt-1 flex items-center justify-between text-[10px] text-zinc-400 font-semibold border-t border-gray-100">
+        {sortedSizes.length > 0 && (
+          <div className="pt-2 mt-auto flex items-center justify-between text-[11px] text-zinc-500 font-semibold border-t border-gray-100 tabular-nums">
             <span className="truncate">
-              {product.sizes[0]}–{product.sizes[product.sizes.length - 1]} ({product.sizes.length}{' '}
-              розм.)
+              {sortedSizes[0]}–{sortedSizes[sortedSizes.length - 1]} ({sortedSizes.length} розм.)
             </span>
-            <span className="text-zinc-900 font-bold opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline">
+            <span className="text-zinc-900 font-bold opacity-0 group-hover:opacity-100 transition-opacity duration-150 hidden sm:inline shrink-0 ml-2">
               Обрати →
             </span>
           </div>
