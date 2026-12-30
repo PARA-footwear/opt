@@ -14,39 +14,242 @@ export function openPrintablePriceList(params: {
   showPrices: boolean;
   markupPercent?: number;
   title?: string;
+  mode?: 'photos' | 'table';
 }) {
-  const { products, rate, showPrices, markupPercent = 0, title = 'BRAXTON.OPT — Прайс-лист' } = params;
+  const {
+    products,
+    rate,
+    showPrices,
+    markupPercent = 0,
+    title = 'BRAXTON.OPT — Прайс-лист',
+    mode = 'photos',
+  } = params;
   const dateStr = new Date().toLocaleDateString('uk-UA');
+  const inStockList = products.filter((p) => p.inStock);
 
-  const rowsHtml = products
-    .filter((p) => p.inStock)
-    .map((p) => {
-      const basePrice = typeof p.price === 'number' ? p.price : undefined;
-      const finalPrice =
-        showPrices && typeof basePrice === 'number'
-          ? Math.round(basePrice * (1 + markupPercent / 100) * 100) / 100
-          : undefined;
-      const uah = typeof finalPrice === 'number' ? Math.round(finalPrice * rate).toLocaleString('uk-UA') : '';
+  const calcPrice = (p: Product) => {
+    const basePrice = typeof p.price === 'number' ? p.price : undefined;
+    const finalPrice =
+      showPrices && typeof basePrice === 'number'
+        ? Math.round(basePrice * (1 + markupPercent / 100) * 100) / 100
+        : undefined;
+    const uah =
+      typeof finalPrice === 'number' ? Math.round(finalPrice * rate).toLocaleString('uk-UA') : '';
+    return { finalPrice, uah };
+  };
 
-      return `
-        <div class="card">
-          <div class="img-wrap">
-            ${p.images[0] ? `<img src="${escapeHtml(p.images[0])}" alt="${escapeHtml(p.name)}" />` : ''}
-          </div>
-          <div class="info">
-            <div class="cat">${escapeHtml(p.category)}</div>
-            <div class="name">${escapeHtml(p.name)}</div>
-            <div class="sizes">Розміри: ${escapeHtml(p.sizes.join(', '))}</div>
-            ${
-              typeof finalPrice === 'number'
-                ? `<div class="price">$${finalPrice} <span>(${uah} грн)</span></div>`
-                : `<div class="price locked">Ціна за запитом</div>`
-            }
-          </div>
+  let bodyContent = '';
+  let optimizationScript = '';
+
+  if (mode === 'table') {
+    const tableRows = inStockList
+      .map((p, idx) => {
+        const { finalPrice, uah } = calcPrice(p);
+        const sortedSizes = [...(p.sizes || [])].sort((a, b) => Number(a) - Number(b));
+        const sizesText =
+          sortedSizes.length > 1
+            ? `${sortedSizes[0]}–${sortedSizes[sortedSizes.length - 1]}`
+            : sortedSizes[0] || '—';
+        return `
+          <tr>
+            <td class="c-num">${idx + 1}</td>
+            <td class="c-name">${escapeHtml(p.name)}</td>
+            <td>${escapeHtml(p.category || '—')}</td>
+            <td>${escapeHtml(p.season || '—')}</td>
+            <td class="c-sizes">${escapeHtml(sizesText)}</td>
+            <td class="c-price">${
+              typeof finalPrice === 'number' ? `$${finalPrice}` : 'За запитом'
+            }</td>
+            <td class="c-uah">${typeof finalPrice === 'number' ? `${uah} грн` : '—'}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    bodyContent = `
+      <header>
+        <div>
+          <h1>${escapeHtml(title)}</h1>
+          <div class="sub">Актуальні моделі в наявності: ${inStockList.length}</div>
         </div>
-      `;
-    })
-    .join('');
+        <div class="meta">
+          <div>Дата: ${dateStr}</div>
+          ${showPrices ? `<div>Курс: ${rate.toFixed(2)} грн/$${markupPercent > 0 ? ` • Націнка +${markupPercent}%` : ''}</div>` : ''}
+        </div>
+      </header>
+      <table class="price-table">
+        <thead>
+          <tr>
+            <th style="width:36px;text-align:center;">#</th>
+            <th>Модель</th>
+            <th>Категорія</th>
+            <th>Сезон</th>
+            <th style="width:82px;text-align:center;">Розміри</th>
+            <th style="width:76px;text-align:right;">Ціна ($)</th>
+            <th style="width:92px;text-align:right;">Ціна (грн)</th>
+          </tr>
+        </thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+    `;
+  } else {
+    // Explicit A4 pages (12 cards = 3 cols x 4 rows per page) avoids Chrome CSS-Grid print freeze/corruption
+    const PER_PAGE = 12;
+    const pages: Product[][] = [];
+    for (let i = 0; i < inStockList.length; i += PER_PAGE) {
+      pages.push(inStockList.slice(i, i + PER_PAGE));
+    }
+    if (pages.length === 0) pages.push([]);
+
+    bodyContent = pages
+      .map((chunk, pageIdx) => {
+        const cardsHtml = chunk
+          .map((p) => {
+            const { finalPrice, uah } = calcPrice(p);
+            const sortedSizes = [...(p.sizes || [])].sort((a, b) => Number(a) - Number(b));
+            const sizesText =
+              sortedSizes.length > 1
+                ? `${sortedSizes[0]}–${sortedSizes[sortedSizes.length - 1]}`
+                : sortedSizes[0] || '—';
+            const imgUrl = p.images[0] || '';
+            return `
+              <div class="card">
+                <div class="img-wrap">
+                  ${imgUrl ? `<img class="pdf-img" data-src="${escapeHtml(imgUrl)}" alt="${escapeHtml(p.name)}" />` : '<span class="no-img">Без фото</span>'}
+                </div>
+                <div class="info">
+                  <div class="cat">${escapeHtml(p.category)}${p.season ? ` • ${escapeHtml(p.season)}` : ''}</div>
+                  <div class="name">${escapeHtml(p.name)}</div>
+                  <div class="sizes">Розміри: ${escapeHtml(sizesText)}</div>
+                  ${
+                    typeof finalPrice === 'number'
+                      ? `<div class="price">$${finalPrice} <span>(${uah} грн)</span></div>`
+                      : `<div class="price locked">Ціна за запитом</div>`
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        return `
+          <section class="pdf-page ${pageIdx < pages.length - 1 ? 'page-break' : ''}">
+            ${
+              pageIdx === 0
+                ? `<header>
+                    <div>
+                      <h1>${escapeHtml(title)}</h1>
+                      <div class="sub">Актуальні моделі в наявності: ${inStockList.length}</div>
+                    </div>
+                    <div class="meta">
+                      <div>Дата: ${dateStr}</div>
+                      ${showPrices ? `<div>Курс: ${rate.toFixed(2)} грн/$${markupPercent > 0 ? ` • Націнка +${markupPercent}%` : ''}</div>` : ''}
+                    </div>
+                  </header>`
+                : `<div class="page-head">
+                    <span>${escapeHtml(title)}</span>
+                    <span>Стор. ${pageIdx + 1} / ${pages.length}</span>
+                  </div>`
+            }
+            <div class="cards-wrap">${cardsHtml}</div>
+          </section>
+        `;
+      })
+      .join('');
+
+    // Downscale images in small batches to 220x220 JPEG (~8KB each) so Chrome PDF stays ~2-3MB and never corrupts
+    optimizationScript = `
+      <script>
+        (function() {
+          var imgs = Array.prototype.slice.call(document.querySelectorAll('img.pdf-img'));
+          var btn = document.getElementById('print-btn');
+          var statusEl = document.getElementById('pdf-status');
+          var total = imgs.length;
+          if (!total) {
+            if (btn) btn.disabled = false;
+            if (statusEl) statusEl.textContent = 'Готово до збереження PDF';
+            return;
+          }
+
+          var done = 0;
+          function updateStatus() {
+            if (statusEl) {
+              statusEl.textContent = done < total
+                ? 'Оптимізуємо фото для швидкого PDF: ' + done + ' / ' + total + '...'
+                : 'Готово! Всі ' + total + ' фото оптимізовано — можна зберігати PDF.';
+            }
+            if (done >= total && btn) {
+              btn.disabled = false;
+              btn.textContent = 'Зберегти PDF / Друкувати';
+            }
+          }
+
+          function compressOne(imgEl) {
+            return new Promise(function(resolve) {
+              var src = imgEl.getAttribute('data-src');
+              if (!src) { done++; updateStatus(); return resolve(); }
+              var finished = false;
+              var timer = setTimeout(function() {
+                if (!finished) {
+                  finished = true;
+                  imgEl.src = src;
+                  done++;
+                  updateStatus();
+                  resolve();
+                }
+              }, 7000);
+
+              var loader = new Image();
+              loader.crossOrigin = 'anonymous';
+              loader.onload = function() {
+                if (finished) return;
+                finished = true;
+                clearTimeout(timer);
+                try {
+                  var size = 220;
+                  var canvas = document.createElement('canvas');
+                  canvas.width = size;
+                  canvas.height = size;
+                  var ctx = canvas.getContext('2d');
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(0, 0, size, size);
+                  var ratio = Math.min(size / loader.naturalWidth, size / loader.naturalHeight);
+                  var w = loader.naturalWidth * ratio;
+                  var h = loader.naturalHeight * ratio;
+                  ctx.drawImage(loader, (size - w) / 2, (size - h) / 2, w, h);
+                  imgEl.src = canvas.toDataURL('image/jpeg', 0.72);
+                } catch (e) {
+                  imgEl.src = src;
+                }
+                done++;
+                updateStatus();
+                resolve();
+              };
+              loader.onerror = function() {
+                if (finished) return;
+                finished = true;
+                clearTimeout(timer);
+                imgEl.src = src;
+                done++;
+                updateStatus();
+                resolve();
+              };
+              loader.src = src;
+            });
+          }
+
+          async function runBatches() {
+            updateStatus();
+            var BATCH = 8;
+            for (var i = 0; i < imgs.length; i += BATCH) {
+              await Promise.all(imgs.slice(i, i + BATCH).map(compressOne));
+            }
+          }
+          runBatches();
+        })();
+      </script>
+    `;
+  }
 
   const html = `<!doctype html>
 <html lang="uk">
@@ -54,45 +257,58 @@ export function openPrintablePriceList(params: {
   <meta charset="UTF-8" />
   <title>${escapeHtml(title)}</title>
   <style>
+    @page { size: A4 portrait; margin: 10mm; }
     * { box-sizing: border-box; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }
-    body { margin: 0; padding: 24px; color: #111; background: #fff; }
-    header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 20px; }
-    h1 { margin: 0; font-size: 22px; letter-spacing: -0.5px; }
-    .meta { font-size: 12px; color: #555; text-align: right; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    .card { border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
-    .img-wrap { height: 170px; background: #f9fafb; display: flex; align-items: center; justify-content: center; padding: 8px; }
-    .img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
-    .info { padding: 10px 12px; }
-    .cat { font-size: 10px; text-transform: uppercase; color: #888; font-weight: 700; letter-spacing: 0.06em; }
-    .name { font-size: 14px; font-weight: 800; margin: 2px 0 4px; }
-    .sizes { font-size: 11px; color: #444; margin-bottom: 6px; }
-    .price { font-size: 15px; font-weight: 900; color: #111; }
-    .price span { font-size: 11px; font-weight: 600; color: #666; }
-    .price.locked { font-size: 12px; color: #777; }
-    .toolbar { margin-bottom: 16px; display: flex; gap: 10px; }
-    .btn { background: #111; color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    body { margin: 0; padding: 20px; color: #111; background: #fff; }
+    .toolbar { position: sticky; top: 0; z-index: 50; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .btn { background: #111; color: #fff; border: none; padding: 9px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .btn:disabled { background: #9ca3af; cursor: wait; }
+    .status { font-size: 12px; font-weight: 600; color: #475569; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -0.4px; }
+    .sub { font-size: 11px; color: #555; margin-top: 3px; }
+    .meta { font-size: 11px; color: #555; text-align: right; }
+    .page-head { display: flex; justify-content: space-between; font-size: 10px; color: #666; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; margin-bottom: 10px; font-weight: 600; }
+    .pdf-page { margin-bottom: 16px; }
+    .page-break { break-after: page; page-break-after: always; }
+    .cards-wrap { display: flex; flex-wrap: wrap; gap: 10px; }
+    .card { width: calc(33.333% - 7px); border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; background: #fff; }
+    .img-wrap { height: 130px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 6px; border-bottom: 1px solid #f3f4f6; }
+    .img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+    .no-img { font-size: 10px; color: #9ca3af; }
+    .info { padding: 7px 9px; }
+    .cat { font-size: 9px; text-transform: uppercase; color: #71717a; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .name { font-size: 13px; font-weight: 800; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sizes { font-size: 10px; color: #52525b; margin-bottom: 4px; }
+    .price { font-size: 14px; font-weight: 900; color: #111; }
+    .price span { font-size: 10px; font-weight: 600; color: #666; }
+    .price.locked { font-size: 11px; color: #777; }
+    .price-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .price-table thead { display: table-header-group; }
+    .price-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .price-table th, .price-table td { border: 1px solid #d4d4d8; padding: 5px 8px; }
+    .price-table th { background: #f4f4f5; text-align: left; font-size: 11px; font-weight: 800; }
+    .price-table td.c-num { text-align: center; color: #71717a; font-size: 11px; }
+    .price-table td.c-name { font-weight: 800; }
+    .price-table td.c-sizes { text-align: center; font-size: 11px; }
+    .price-table td.c-price { text-align: right; font-weight: 900; }
+    .price-table td.c-uah { text-align: right; color: #52525b; font-size: 11px; }
     @media print {
-      .toolbar { display: none; }
+      .toolbar { display: none !important; }
       body { padding: 0; }
+      .pdf-page { margin-bottom: 0; }
     }
   </style>
 </head>
 <body>
   <div class="toolbar">
-    <button class="btn" onclick="window.print()">Зберегти PDF / Друкувати</button>
+    <span id="pdf-status" class="status">${mode === 'photos' ? 'Підготовка фото...' : 'Готово до збереження PDF'}</span>
+    <button id="print-btn" class="btn" onclick="window.print()" ${mode === 'photos' ? 'disabled' : ''}>
+      ${mode === 'photos' ? 'Готуємо PDF...' : 'Зберегти PDF / Друкувати'}
+    </button>
   </div>
-  <header>
-    <div>
-      <h1>${escapeHtml(title)}</h1>
-      <div style="font-size:12px;color:#555;margin-top:4px;">Актуальні моделі в наявності: ${products.filter((p) => p.inStock).length}</div>
-    </div>
-    <div class="meta">
-      <div>Дата: ${dateStr}</div>
-      ${showPrices ? `<div>Курс: ${rate.toFixed(2)} грн/$${markupPercent > 0 ? ` • Націнка +${markupPercent}%` : ''}</div>` : ''}
-    </div>
-  </header>
-  <div class="grid">${rowsHtml}</div>
+  ${bodyContent}
+  ${optimizationScript}
 </body>
 </html>`;
 

@@ -76,6 +76,7 @@ export const Catalog = ({
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [pdfMarkup, setPdfMarkup] = useState<number>(0);
+  const [pdfMode, setPdfMode] = useState<'photos' | 'table'>('photos');
 
   // Handle ?invite=CODE in URL
   useEffect(() => {
@@ -270,6 +271,7 @@ export const Catalog = ({
       rate,
       showPrices: canViewPrices,
       markupPercent: pdfMarkup,
+      mode: pdfMode,
       title:
         activeCategory === 'Всі'
           ? 'BRAXTON.OPT — Оптовий каталог'
@@ -655,6 +657,43 @@ export const Catalog = ({
               моделей) з фото, розмірами та цінами. Якщо ви формуєте каталог для своїх покупців —
               можете одразу додати свою націнку.
             </p>
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                Формат PDF
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPdfMode('photos')}
+                  className={cn(
+                    'p-2.5 rounded-xl border text-left transition-all',
+                    pdfMode === 'photos'
+                      ? 'bg-zinc-950 border-zinc-950 text-white'
+                      : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
+                  )}
+                >
+                  <div className="text-xs font-bold">Каталог з фото</div>
+                  <div className={cn('text-[10px] mt-0.5', pdfMode === 'photos' ? 'text-gray-300' : 'text-gray-400')}>
+                    Стиснуті фото • 12 на стор.
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPdfMode('table')}
+                  className={cn(
+                    'p-2.5 rounded-xl border text-left transition-all',
+                    pdfMode === 'table'
+                      ? 'bg-zinc-950 border-zinc-950 text-white'
+                      : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
+                  )}
+                >
+                  <div className="text-xs font-bold">Таблиця (без фото)</div>
+                  <div className={cn('text-[10px] mt-0.5', pdfMode === 'table' ? 'text-gray-300' : 'text-gray-400')}>
+                    Миттєво • легкий файл
+                  </div>
+                </button>
+              </div>
+            </div>
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
                 Додати націнку до цін (%, 0 = оптові ціни)
