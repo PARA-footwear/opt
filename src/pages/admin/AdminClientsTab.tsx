@@ -15,6 +15,7 @@ import {
   X,
   RefreshCw,
   Send,
+  MessageCircle,
   Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -430,16 +431,43 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 pl-10">
-                    {u.phone && (
-                      <a
-                        href={`tel:${u.phone}`}
-                        className="inline-flex items-center gap-1 font-semibold text-gray-700 hover:underline"
-                      >
-                        <Phone className="w-3.5 h-3.5" />
-                        {u.phone}
-                      </a>
-                    )}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500 pl-10">
+                    {u.phone && (() => {
+                      const normPhone = normalizePhone(u.phone);
+                      return (
+                        <div className="inline-flex items-center flex-wrap gap-1.5">
+                          <a
+                            href={`tel:${u.phone}`}
+                            className="inline-flex items-center gap-1 font-semibold text-gray-700 hover:underline"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            {u.phone}
+                          </a>
+                          {normPhone && (
+                            <>
+                              <a
+                                href={`https://t.me/+${normPhone}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#229ED9]/10 hover:bg-[#229ED9]/20 text-[#229ED9] rounded-lg text-[11px] font-bold transition-colors"
+                                title="Написати клієнту в Telegram"
+                              >
+                                <Send className="w-3 h-3" />
+                                Telegram
+                              </a>
+                              <a
+                                href={`viber://chat?number=%2B${normPhone}`}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#7360F2]/10 hover:bg-[#7360F2]/20 text-[#7360F2] rounded-lg text-[11px] font-bold transition-colors"
+                                title="Написати клієнту у Viber"
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                                Viber
+                              </a>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {u.city && (
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5" />

@@ -7,14 +7,51 @@ function resolveWebhookUrl(configuredUrl?: string): string | null {
   return url || null;
 }
 
-async function sendChunkedMessage(webhookUrl: string, messages: string[]): Promise<boolean> {
+function normalizePhoneDigits(raw?: string): string {
+  const digits = (raw || '').replace(/\D/g, '');
+  if (digits.length === 10 && digits.startsWith('0')) return `38${digits}`;
+  if (digits.length === 9 && !digits.startsWith('0')) return `380${digits}`;
+  return digits;
+}
+
+function buildContactReplyMarkup(phone: string | undefined, webhookUrl: string) {
+  const digits = normalizePhoneDigits(phone);
+  if (!digits) return undefined;
+
+  const buttons: Array<{ text: string; url: string }> = [
+    { text: '✈️ Telegram', url: `https://t.me/+${digits}` },
+  ];
+
+  try {
+    const origin = new URL(webhookUrl).origin;
+    if (origin.startsWith('https://')) {
+      buttons.push({ text: '💬 Viber', url: `${origin}/viber?phone=${digits}` });
+    }
+  } catch {
+    // ignore invalid URL
+  }
+
+  return { inline_keyboard: [buttons] };
+}
+
+async function sendChunkedMessage(
+  webhookUrl: string,
+  messages: string[],
+  replyMarkup?: Record<string, unknown>
+): Promise<boolean> {
   let allOk = true;
-  for (const text of messages) {
+  for (let idx = 0; idx < messages.length; idx++) {
+    const text = messages[idx];
+    const isLast = idx === messages.length - 1;
     try {
       const res = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, parse_mode: 'Markdown' }),
+        body: JSON.stringify({
+          text,
+          parse_mode: 'Markdown',
+          ...(isLast && replyMarkup ? { reply_markup: replyMarkup } : {}),
+        }),
       });
       if (!res.ok) {
         allOk = false;
@@ -255,6 +292,8 @@ export async function notifyNewOrder(params: {
 
   const fallbackText = `${caption}\n\n${fallbackList}`;
 
+  const replyMarkup = buildContactReplyMarkup(params.customer.phone, url);
+
   const photoBase64 = renderOrderMatrixPngBase64({
     orderNumber: params.orderNumber,
     items: params.items,
@@ -271,6 +310,7 @@ export async function notifyNewOrder(params: {
           caption,
           text: fallbackText,
           parse_mode: 'Markdown',
+          ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
         }),
       });
       if (res.ok) return true;
@@ -280,7 +320,7 @@ export async function notifyNewOrder(params: {
     }
   }
 
-  return sendChunkedMessage(url, [fallbackText]);
+  return sendChunkedMessage(url, [fallbackText], replyMarkup);
 }
 
 export async function notifyAccessRequest(params: {
@@ -312,7 +352,8 @@ export async function notifyAccessRequest(params: {
       : 'Перевірте заявку в адмін-панелі та натисніть «Схвалити».',
   ].filter((l) => l !== null);
 
-  return sendChunkedMessage(url, [lines.join('\n')]);
+  const replyMarkup = buildContactReplyMarkup(params.phone, url);
+  return sendChunkedMessage(url, [lines.join('\n')], replyMarkup);
 }
 
 export function formatOrderForClipboard(params: {
