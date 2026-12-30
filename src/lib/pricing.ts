@@ -46,6 +46,11 @@ export function isWinterSeason(season?: string): boolean {
   return s === 'зима' || s.includes('зим');
 }
 
+export function roundUpToHalfDollar(value: number): number {
+  const clean = Math.round(Math.max(0, value) * 100) / 100;
+  return Math.ceil(clean * 2) / 2;
+}
+
 export function computeWholesaleFromCost(
   costPrice: number,
   season: string | undefined,
@@ -54,7 +59,9 @@ export function computeWholesaleFromCost(
   const isWinter = isWinterSeason(season);
   const added = isWinter ? config.markupWinter : config.markupRegular;
   const raw = Math.max(0, costPrice + added);
-  const price = config.roundMarkupPrice ? Math.round(raw) : Number(raw.toFixed(2));
+  const price = config.roundMarkupPrice
+    ? roundUpToHalfDollar(raw)
+    : Number(raw.toFixed(2));
   const seasonLabel = isWinter ? 'Зима' : season?.trim() || 'Базова';
   return {
     price,

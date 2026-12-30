@@ -64,6 +64,7 @@ import { compressImageToWebp } from '../../lib/imageUtils';
 import { lastPresetToSizeChart } from '../../lib/lastPresets';
 import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
 import { ExcelBulkImportModal } from './ExcelBulkImportModal';
+import { CostSyncModal } from './CostSyncModal';
 
 interface SortableImageProps {
   key?: React.Key;
@@ -155,6 +156,7 @@ export const AdminProductsTab = () => {
   const [inlinePriceValue, setInlinePriceValue] = useState<string>('');
   const [bulkMode, setBulkMode] = useState(false);
   const [excelImportOpen, setExcelImportOpen] = useState(false);
+  const [costSyncOpen, setCostSyncOpen] = useState(false);
   const [bulkDrafts, setBulkDrafts] = useState<Record<string, BulkDraft>>({});
   const [savingBulk, setSavingBulk] = useState(false);
   const [newProduct, setNewProduct] = useState<Partial<Product>>(initialFormState);
@@ -1268,6 +1270,15 @@ export const AdminProductsTab = () => {
                       <FileSpreadsheet className="w-3.5 h-3.5" />
                       Залив Excel + фото
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setCostSyncOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors"
+                      title="Оновити собівартість та оптові ціни напряму з файлу «Расход.xlsx»"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      Оновити ціни (Расход)
+                    </button>
                   </>
                 ) : (
                   <>
@@ -1547,6 +1558,13 @@ export const AdminProductsTab = () => {
         <ExcelBulkImportModal
           existingProducts={products}
           onClose={() => setExcelImportOpen(false)}
+        />
+      )}
+
+      {costSyncOpen && (
+        <CostSyncModal
+          products={products}
+          onClose={() => setCostSyncOpen(false)}
         />
       )}
     </div>

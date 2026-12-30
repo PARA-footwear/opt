@@ -855,7 +855,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                 onChange={(e) => setRoundMarkupPrice(e.target.checked)}
                 className="w-3.5 h-3.5 accent-black"
               />
-              Округляти до $1
+              Округляти вгору до $0.50
             </label>
           </div>
           <button

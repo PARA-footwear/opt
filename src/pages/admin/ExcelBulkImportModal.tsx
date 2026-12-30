@@ -27,6 +27,7 @@ import {
 import { AVAILABLE_SIZES, type Product, type ProductBadge } from '../../types';
 import { useSettings } from '../../context/SettingsContext';
 import { compressImageToWebp } from '../../lib/imageUtils';
+import { roundUpToHalfDollar } from '../../lib/pricing';
 
 interface ParsedRow {
   rowNum: number;
@@ -343,7 +344,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         if (applyMarkup && baseCost > 0) {
           const isWinter = season === 'Зима';
           const added = baseCost + (isWinter ? winterMarkup : regularMarkup);
-          finalPrice = roundPrice ? Math.round(added) : Number(added.toFixed(2));
+          finalPrice = roundPrice ? roundUpToHalfDollar(added) : Number(added.toFixed(2));
         }
 
         const material = normalizeMaterial(
@@ -882,7 +883,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                         disabled={importing}
                         className="w-3.5 h-3.5 accent-black"
                       />
-                      Округлити до $1
+                      Округлити вгору до $0.50
                     </label>
                   </>
                 )}
