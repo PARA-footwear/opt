@@ -222,6 +222,9 @@ export const Catalog = ({
 
     return [...list].sort((a, b) => {
       if (a.inStock !== b.inStock) return a.inStock ? -1 : 1;
+      const aIsHit = a.badge === 'hit';
+      const bIsHit = b.badge === 'hit';
+      if (aIsHit !== bIsHit) return aIsHit ? -1 : 1;
       if (canViewPrices && sortBy === 'price-asc') {
         return (a.price ?? 999999) - (b.price ?? 999999);
       }
