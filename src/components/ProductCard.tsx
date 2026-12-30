@@ -89,8 +89,9 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
 
       <div className="p-3 sm:p-3.5 space-y-2 flex-1 flex flex-col justify-between">
         <div>
-          <p className="text-[10px] text-zinc-500 uppercase tracking-widest font-bold">
+          <p className="text-[10px] text-zinc-500 uppercase tracking-widest font-bold truncate">
             {product.category}
+            {product.season ? ` • ${product.season}` : ''}
           </p>
           <div className="flex justify-between items-start gap-2 mt-0.5">
             <h3 className="text-sm md:text-base font-extrabold text-zinc-900 leading-snug break-words min-w-0">

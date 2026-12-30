@@ -407,6 +407,35 @@ export const ProductModal = ({
                 </div>
               )}
 
+              {(product.season || product.material || product.color || product.lining) && (
+                <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 bg-gray-50 border border-gray-100 rounded-2xl p-3 text-xs">
+                  {product.season && (
+                    <div>
+                      <span className="text-zinc-400 font-medium">Сезон: </span>
+                      <span className="font-bold text-zinc-800">{product.season}</span>
+                    </div>
+                  )}
+                  {product.material && (
+                    <div>
+                      <span className="text-zinc-400 font-medium">Матеріал: </span>
+                      <span className="font-bold text-zinc-800">{product.material}</span>
+                    </div>
+                  )}
+                  {product.color && (
+                    <div>
+                      <span className="text-zinc-400 font-medium">Колір: </span>
+                      <span className="font-bold text-zinc-800">{product.color}</span>
+                    </div>
+                  )}
+                  {product.lining && (
+                    <div>
+                      <span className="text-zinc-400 font-medium">Підкладка: </span>
+                      <span className="font-bold text-zinc-800">{product.lining}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {product.description && (
                 <p className="text-xs md:text-sm text-gray-500 mt-3 leading-relaxed break-words">
                   {product.description}

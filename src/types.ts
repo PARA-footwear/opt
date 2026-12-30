@@ -15,6 +15,10 @@ export interface Product {
   images: string[];
   description?: string;
   badge?: ProductBadge;
+  season?: string;
+  material?: string;
+  color?: string;
+  lining?: string;
 }
 
 export interface ProductPriceDoc {
@@ -135,6 +139,38 @@ export const CATEGORIES = [
 ];
 
 export const AVAILABLE_SIZES = ['39', '40', '41', '42', '43', '44', '45', '46'];
+
+export const SEASONS = ['Літо', 'Весна-Осінь', 'Зима', 'Демісезон'];
+
+export const MATERIALS = [
+  'Натуральна шкіра',
+  'Натуральна замша',
+  'Нубук',
+  'Шкіра + замша',
+  'Текстиль',
+  'Комбінований',
+];
+
+export const COLORS = [
+  'Чорний',
+  'Білий',
+  'Бежевий',
+  'Коричневий',
+  'Сірий',
+  'Синій',
+  'Хакі',
+  'Олива',
+  'Бордовий',
+  'Комбінований',
+];
+
+export const LININGS = [
+  'Натуральна шкіра',
+  'Текстиль / Сітка',
+  'Байка',
+  'Вовна / Хутро',
+  'Без підкладки',
+];
 
 export const PRODUCT_BADGE_META: Record<
   Exclude<ProductBadge, 'none'>,

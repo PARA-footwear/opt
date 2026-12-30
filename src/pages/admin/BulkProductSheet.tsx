@@ -1,14 +1,50 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Save, X, CheckSquare, Square, RotateCcw } from 'lucide-react';
+import { Save, X, CheckSquare, Square, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
-import { CATEGORIES, type Product, type ProductBadge } from '../../types';
+import {
+  AVAILABLE_SIZES,
+  CATEGORIES,
+  SEASONS,
+  MATERIALS,
+  COLORS,
+  LININGS,
+  type Product,
+  type ProductBadge,
+} from '../../types';
 
 export interface BulkDraft {
+  name: string;
   price: number;
   category: string;
   inStock: boolean;
   badge: ProductBadge;
+  sizes: string[];
+  season: string;
+  material: string;
+  color: string;
+  lining: string;
+}
+
+const SIZE_PRESETS: Record<string, string[]> = {
+  '40-45': ['40', '41', '42', '43', '44', '45'],
+  '40-46': ['40', '41', '42', '43', '44', '45', '46'],
+  '39-46': [...AVAILABLE_SIZES],
+};
+
+function sameSizes(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
+}
+
+function formatSizesCompact(sizes: string[]): string {
+  if (!sizes.length) return '—';
+  const sorted = [...sizes].sort((a, b) => Number(a) - Number(b));
+  return sorted.length > 1
+    ? `${sorted[0]}–${sorted[sorted.length - 1]} (${sorted.length})`
+    : sorted[0];
 }
 
 interface BulkProductSheetProps {
@@ -19,6 +55,7 @@ interface BulkProductSheetProps {
   saving: boolean;
   onSave: () => void;
   onCancel: () => void;
+  onBulkDelete: (ids: string[]) => Promise<void>;
 }
 
 export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
@@ -29,18 +66,19 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   saving,
   onSave,
   onCancel,
+  onBulkDelete,
 }) => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [lastClickedIdx, setLastClickedIdx] = useState<number | null>(null);
   const [isDragSelecting, setIsDragSelecting] = useState(false);
+  const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
+  const [deletingSelected, setDeletingSelected] = useState(false);
   const dragModeRef = useRef<'select' | 'deselect'>('select');
   const priceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Bulk toolbar inputs
   const [bulkPrice, setBulkPrice] = useState('');
   const [bulkDelta, setBulkDelta] = useState('');
-  const [bulkCategory, setBulkCategory] = useState('');
-  const [bulkBadge, setBulkBadge] = useState<'' | ProductBadge>('');
 
   useEffect(() => {
     const stopDrag = () => setIsDragSelecting(false);
@@ -48,12 +86,22 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     return () => window.removeEventListener('mouseup', stopDrag);
   }, []);
 
+  useEffect(() => {
+    if (selectedIds.size === 0) setConfirmDeleteSelected(false);
+  }, [selectedIds.size]);
+
   const getDraft = (p: Product): BulkDraft =>
     drafts[p.id] || {
+      name: p.name,
       price: p.price ?? 0,
       category: p.category,
       inStock: p.inStock,
       badge: p.badge || 'none',
+      sizes: p.sizes || [],
+      season: p.season || '',
+      material: p.material || '',
+      color: p.color || '',
+      lining: p.lining || '',
     };
 
   const updateRow = (id: string, p: Product, patch: Partial<BulkDraft>) => {
@@ -69,10 +117,16 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       const d = drafts[p.id];
       if (!d) continue;
       if (
+        p.name !== d.name ||
         (p.price ?? 0) !== Number(d.price) ||
         p.category !== d.category ||
         p.inStock !== d.inStock ||
-        (p.badge || 'none') !== d.badge
+        (p.badge || 'none') !== d.badge ||
+        !sameSizes(p.sizes || [], d.sizes || []) ||
+        (p.season || '') !== (d.season || '') ||
+        (p.material || '') !== (d.material || '') ||
+        (p.color || '') !== (d.color || '') ||
+        (p.lining || '') !== (d.lining || '')
       ) {
         count += 1;
       }
@@ -159,12 +213,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       const next = { ...prev };
       for (const p of products) {
         if (!selectedIds.has(p.id)) continue;
-        const current = next[p.id] || {
-          price: p.price ?? 0,
-          category: p.category,
-          inStock: p.inStock,
-          badge: p.badge || 'none',
-        };
+        const current = next[p.id] || getDraft(p);
         next[p.id] = { ...current, ...updater(current) };
       }
       return next;
@@ -209,7 +258,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l.length > 0);
-    if (lines.length <= 1) return; // normal single-cell paste
+    if (lines.length <= 1) return;
 
     e.preventDefault();
     let filled = 0;
@@ -255,14 +304,33 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     const fresh: Record<string, BulkDraft> = {};
     products.forEach((p) => {
       fresh[p.id] = {
+        name: p.name,
         price: p.price ?? 0,
         category: p.category,
         inStock: p.inStock,
         badge: p.badge || 'none',
+        sizes: p.sizes || [],
+        season: p.season || '',
+        material: p.material || '',
+        color: p.color || '',
+        lining: p.lining || '',
       };
     });
     setDrafts(fresh);
     toast.info('Зміни скинуто');
+  };
+
+  const handleConfirmDeleteSelected = async () => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    setDeletingSelected(true);
+    try {
+      await onBulkDelete(ids);
+      setSelectedIds(new Set());
+      setConfirmDeleteSelected(false);
+    } finally {
+      setDeletingSelected(false);
+    }
   };
 
   return (
@@ -289,9 +357,39 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                 </>
               )}
             </button>
-            <span className="text-[11px] text-gray-500 hidden lg:inline">
-              Підказка: клікніть рядок і потягніть вниз або <strong>Shift+клік</strong> щоб виділити діапазон; можна вставляти стовпчик цін з Excel (Ctrl+V)
-            </span>
+
+            {selectedIds.size > 0 &&
+              (confirmDeleteSelected ? (
+                <div className="inline-flex items-center gap-1.5 bg-red-50 border border-red-300 px-2.5 py-1 rounded-lg">
+                  <span className="text-[11px] font-bold text-red-800">
+                    Видалити {selectedIds.size} шт.?
+                  </span>
+                  <button
+                    type="button"
+                    disabled={deletingSelected}
+                    onClick={handleConfirmDeleteSelected}
+                    className="px-2 py-0.5 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold disabled:opacity-50"
+                  >
+                    {deletingSelected ? '...' : 'Так'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteSelected(false)}
+                    className="px-2 py-0.5 rounded bg-white border border-gray-200 text-gray-600 text-[11px] font-bold"
+                  >
+                    Ні
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteSelected(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-bold"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Видалити ({selectedIds.size})
+                </button>
+              ))}
           </div>
 
           <div className="flex items-center gap-2">
@@ -338,33 +436,31 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               onChange={(e) => setBulkPrice(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleApplyExactPrice()}
               placeholder="25"
-              className="w-16 px-1.5 py-0.5 text-xs font-bold outline-none tabular-nums"
+              className="w-14 px-1.5 py-0.5 text-xs font-bold outline-none tabular-nums"
             />
             <button
               type="button"
               onClick={handleApplyExactPrice}
-              className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-black text-white text-[11px] font-bold"
+              className="px-2 py-1 rounded bg-zinc-900 hover:bg-black text-white text-[11px] font-bold"
             >
-              Застосувати
+              Ок
             </button>
           </div>
 
           {/* Adjust +/- $ or % */}
           <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
-            <span className="pl-1.5 text-[11px] font-bold text-gray-500">Змінити:</span>
             <input
               type="number"
               step="0.5"
               value={bulkDelta}
               onChange={(e) => setBulkDelta(e.target.value)}
               placeholder="+2 / -1"
-              className="w-16 px-1.5 py-0.5 text-xs font-bold outline-none tabular-nums"
+              className="w-14 px-1.5 py-0.5 text-xs font-bold outline-none tabular-nums"
             />
             <button
               type="button"
               onClick={() => handleApplyDeltaPrice('usd')}
               className="px-2 py-1 rounded bg-gray-100 hover:bg-zinc-900 hover:text-white text-gray-800 text-[11px] font-bold transition-colors"
-              title="Додати або відняти долари до ціни виділених"
             >
               ±$
             </button>
@@ -372,7 +468,6 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               type="button"
               onClick={() => handleApplyDeltaPrice('pct')}
               className="px-2 py-1 rounded bg-gray-100 hover:bg-zinc-900 hover:text-white text-gray-800 text-[11px] font-bold transition-colors"
-              title="Змінити ціну виділених на відсоток"
             >
               ±%
             </button>
@@ -385,7 +480,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               onClick={() => applyToSelected(() => ({ inStock: true }), 'Позначено «В наявності»')}
               className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 text-[11px] font-bold transition-colors"
             >
-              В наявності
+              Є
             </button>
             <button
               type="button"
@@ -396,45 +491,139 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             </button>
           </div>
 
+          {/* Size Presets */}
+          <select
+            value=""
+            onChange={(e) => {
+              const preset = SIZE_PRESETS[e.target.value];
+              if (preset) applyToSelected(() => ({ sizes: [...preset] }), `Розміри → ${e.target.value}`);
+            }}
+            className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
+          >
+            <option value="">Розміри →</option>
+            <option value="40-45">40–45</option>
+            <option value="40-46">40–46</option>
+            <option value="39-46">39–46 (всі)</option>
+          </select>
+
           {/* Category */}
-          <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
-            <select
-              value={bulkCategory}
-              onChange={(e) => {
-                const cat = e.target.value;
-                setBulkCategory('');
-                if (cat) applyToSelected(() => ({ category: cat }), `Категорія → ${cat}`);
-              }}
-              className="px-1.5 py-0.5 text-[11px] font-bold text-gray-700 outline-none bg-transparent"
-            >
-              <option value="">Категорія →</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            value=""
+            onChange={(e) => {
+              if (e.target.value)
+                applyToSelected(() => ({ category: e.target.value }), `Категорія → ${e.target.value}`);
+            }}
+            className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
+          >
+            <option value="">Категорія →</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          {/* Season */}
+          <select
+            value=""
+            onChange={(e) => {
+              const val = e.target.value === '__clear__' ? '' : e.target.value;
+              if (e.target.value)
+                applyToSelected(() => ({ season: val }), val ? `Сезон → ${val}` : 'Сезон очищено');
+            }}
+            className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
+          >
+            <option value="">Сезон →</option>
+            {SEASONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+            <option value="__clear__">— Очистити</option>
+          </select>
+
+          {/* Material */}
+          <select
+            value=""
+            onChange={(e) => {
+              const val = e.target.value === '__clear__' ? '' : e.target.value;
+              if (e.target.value)
+                applyToSelected(
+                  () => ({ material: val }),
+                  val ? `Матеріал → ${val}` : 'Матеріал очищено'
+                );
+            }}
+            className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
+          >
+            <option value="">Матеріал →</option>
+            {MATERIALS.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+            <option value="__clear__">— Очистити</option>
+          </select>
+
+          {/* Color */}
+          <select
+            value=""
+            onChange={(e) => {
+              const val = e.target.value === '__clear__' ? '' : e.target.value;
+              if (e.target.value)
+                applyToSelected(() => ({ color: val }), val ? `Колір → ${val}` : 'Колір очищено');
+            }}
+            className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
+          >
+            <option value="">Колір →</option>
+            {COLORS.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+            <option value="__clear__">— Очистити</option>
+          </select>
+
+          {/* Lining */}
+          <select
+            value=""
+            onChange={(e) => {
+              const val = e.target.value === '__clear__' ? '' : e.target.value;
+              if (e.target.value)
+                applyToSelected(
+                  () => ({ lining: val }),
+                  val ? `Підкладка → ${val}` : 'Підкладку очищено'
+                );
+            }}
+            className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
+          >
+            <option value="">Підкладка →</option>
+            {LININGS.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+            <option value="__clear__">— Очистити</option>
+          </select>
 
           {/* Badge */}
-          <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
-            <select
-              value={bulkBadge}
-              onChange={(e) => {
-                const b = e.target.value as '' | ProductBadge;
-                setBulkBadge('');
-                if (b) applyToSelected(() => ({ badge: b }), 'Бейдж оновлено');
-              }}
-              className="px-1.5 py-0.5 text-[11px] font-bold text-gray-700 outline-none bg-transparent"
-            >
-              <option value="">Бейдж →</option>
-              <option value="none">Без бейджа</option>
-              <option value="new">Новинка</option>
-              <option value="hit">Хіт</option>
-              <option value="sale">Акція</option>
-              <option value="low">Закінчується</option>
-            </select>
-          </div>
+          <select
+            value=""
+            onChange={(e) => {
+              if (e.target.value)
+                applyToSelected(
+                  () => ({ badge: e.target.value as ProductBadge }),
+                  'Бейдж оновлено'
+                );
+            }}
+            className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
+          >
+            <option value="">Бейдж →</option>
+            <option value="none">Без бейджа</option>
+            <option value="new">Новинка</option>
+            <option value="hit">Хіт</option>
+            <option value="sale">Акція</option>
+            <option value="low">Закінчується</option>
+          </select>
         </div>
       </div>
 
@@ -443,7 +632,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
         <table className="w-full border-collapse text-xs">
           <thead className="sticky top-0 z-10 bg-[#e5e7eb] text-gray-700 font-bold text-[11px]">
             <tr>
-              <th className="border border-gray-300 w-10 py-2 text-center">
+              <th className="border border-gray-300 w-9 py-2 text-center">
                 <input
                   type="checkbox"
                   checked={allFilteredSelected}
@@ -452,21 +641,32 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   title="Виділити всі"
                 />
               </th>
-              <th className="border border-gray-300 w-10 py-2 text-center text-gray-500">#</th>
-              <th className="border border-gray-300 px-3 py-2 text-left">A • Модель (name)</th>
-              <th className="border border-gray-300 px-3 py-2 text-left">B • Категорія</th>
-              <th className="border border-gray-300 px-3 py-2 text-right w-28">C • Ціна ($)</th>
-              <th className="border border-gray-300 px-3 py-2 text-center w-28">D • Наявність</th>
-              <th className="border border-gray-300 px-3 py-2 text-left w-36">E • Бейдж</th>
+              <th className="border border-gray-300 w-9 py-2 text-center text-gray-500">#</th>
+              <th className="border border-gray-300 px-2.5 py-2 text-left min-w-[120px]">A • Модель</th>
+              <th className="border border-gray-300 px-2.5 py-2 text-left min-w-[115px]">B • Категорія</th>
+              <th className="border border-gray-300 px-2.5 py-2 text-right w-24">C • Ціна ($)</th>
+              <th className="border border-gray-300 px-2 py-2 text-center w-20">D • Є/Ні</th>
+              <th className="border border-gray-300 px-2 py-2 text-center w-24">E • Розміри</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[110px]">F • Сезон</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[130px]">G • Матеріал</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">H • Колір</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[120px]">I • Підкладка</th>
+              <th className="border border-gray-300 px-2 py-2 text-left w-28">J • Бейдж</th>
             </tr>
           </thead>
           <tbody>
             {filteredProducts.map((p, idx) => {
               const d = getDraft(p);
               const isSelected = selectedIds.has(p.id);
+              const nameDirty = p.name !== d.name;
               const priceDirty = (p.price ?? 0) !== Number(d.price);
               const catDirty = p.category !== d.category;
               const stockDirty = p.inStock !== d.inStock;
+              const sizesDirty = !sameSizes(p.sizes || [], d.sizes || []);
+              const seasonDirty = (p.season || '') !== (d.season || '');
+              const materialDirty = (p.material || '') !== (d.material || '');
+              const colorDirty = (p.color || '') !== (d.color || '');
+              const liningDirty = (p.lining || '') !== (d.lining || '');
               const badgeDirty = (p.badge || 'none') !== d.badge;
 
               return (
@@ -478,7 +678,6 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     isSelected ? 'bg-blue-50/90' : idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40'
                   )}
                 >
-                  {/* Checkbox + drag handle */}
                   <td
                     onMouseDown={(e) => handleRowMouseDown(idx, p.id, e)}
                     className={cn(
@@ -494,7 +693,6 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     />
                   </td>
 
-                  {/* Excel Row Number (also drag-selectable!) */}
                   <td
                     onMouseDown={(e) => handleRowMouseDown(idx, p.id, e)}
                     className={cn(
@@ -505,25 +703,22 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     {idx + 1}
                   </td>
 
-                  {/* Model Name */}
-                  <td
-                    onMouseDown={(e) => handleRowMouseDown(idx, p.id, e)}
-                    className="border border-gray-300 px-3 py-1.5 font-bold text-gray-900 whitespace-nowrap cursor-pointer"
-                  >
-                    {p.name}
+                  {/* Editable Model Name */}
+                  <td className={cn('border border-gray-300 p-0', nameDirty && 'bg-amber-50')}>
+                    <input
+                      type="text"
+                      value={d.name}
+                      onChange={(e) => updateRow(p.id, p, { name: e.target.value })}
+                      className="w-full h-8 px-2.5 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-bold text-gray-900"
+                    />
                   </td>
 
-                  {/* Category cell */}
-                  <td
-                    className={cn(
-                      'border border-gray-300 p-0',
-                      catDirty && 'bg-amber-50'
-                    )}
-                  >
+                  {/* Category */}
+                  <td className={cn('border border-gray-300 p-0', catDirty && 'bg-amber-50')}>
                     <select
                       value={d.category}
                       onChange={(e) => updateRow(p.id, p, { category: e.target.value })}
-                      className="w-full h-8 px-2.5 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-medium text-gray-800"
+                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-medium text-gray-800"
                     >
                       {CATEGORIES.map((c) => (
                         <option key={c} value={c}>
@@ -533,13 +728,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     </select>
                   </td>
 
-                  {/* Price cell */}
-                  <td
-                    className={cn(
-                      'border border-gray-300 p-0',
-                      priceDirty && 'bg-amber-50'
-                    )}
-                  >
+                  {/* Price */}
+                  <td className={cn('border border-gray-300 p-0', priceDirty && 'bg-amber-50')}>
                     <input
                       ref={(el) => {
                         priceInputRefs.current[p.id] = el;
@@ -551,11 +741,11 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       onChange={(e) => updateRow(p.id, p, { price: Number(e.target.value) })}
                       onPaste={(e) => handlePricePaste(idx, e)}
                       onKeyDown={(e) => handlePriceKeyDown(idx, e)}
-                      className="w-full h-8 px-2.5 text-right bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-bold text-gray-900 tabular-nums"
+                      className="w-full h-8 px-2 text-right bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-bold text-gray-900 tabular-nums"
                     />
                   </td>
 
-                  {/* In Stock cell */}
+                  {/* Stock */}
                   <td
                     className={cn(
                       'border border-gray-300 p-0 text-center',
@@ -572,25 +762,95 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                           : 'text-red-600 hover:bg-red-50'
                       )}
                     >
-                      {d.inStock ? '1 • Є' : '0 • Немає'}
+                      {d.inStock ? '1 • Є' : '0 • Ні'}
                     </button>
                   </td>
 
-                  {/* Badge cell */}
+                  {/* Sizes */}
                   <td
                     className={cn(
-                      'border border-gray-300 p-0',
-                      badgeDirty && 'bg-amber-50'
+                      'border border-gray-300 px-2 text-center text-[11px] font-semibold text-gray-700 tabular-nums whitespace-nowrap',
+                      sizesDirty && 'bg-amber-50'
                     )}
+                    title={d.sizes.join(', ')}
                   >
+                    {formatSizesCompact(d.sizes)}
+                  </td>
+
+                  {/* Season */}
+                  <td className={cn('border border-gray-300 p-0', seasonDirty && 'bg-amber-50')}>
+                    <select
+                      value={d.season}
+                      onChange={(e) => updateRow(p.id, p, { season: e.target.value })}
+                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
+                    >
+                      <option value="">—</option>
+                      {SEASONS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+
+                  {/* Material */}
+                  <td className={cn('border border-gray-300 p-0', materialDirty && 'bg-amber-50')}>
+                    <select
+                      value={d.material}
+                      onChange={(e) => updateRow(p.id, p, { material: e.target.value })}
+                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
+                    >
+                      <option value="">—</option>
+                      {MATERIALS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+
+                  {/* Color */}
+                  <td className={cn('border border-gray-300 p-0', colorDirty && 'bg-amber-50')}>
+                    <select
+                      value={d.color}
+                      onChange={(e) => updateRow(p.id, p, { color: e.target.value })}
+                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
+                    >
+                      <option value="">—</option>
+                      {COLORS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+
+                  {/* Lining */}
+                  <td className={cn('border border-gray-300 p-0', liningDirty && 'bg-amber-50')}>
+                    <select
+                      value={d.lining}
+                      onChange={(e) => updateRow(p.id, p, { lining: e.target.value })}
+                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
+                    >
+                      <option value="">—</option>
+                      {LININGS.map((l) => (
+                        <option key={l} value={l}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+
+                  {/* Badge */}
+                  <td className={cn('border border-gray-300 p-0', badgeDirty && 'bg-amber-50')}>
                     <select
                       value={d.badge}
                       onChange={(e) =>
                         updateRow(p.id, p, { badge: e.target.value as ProductBadge })
                       }
-                      className="w-full h-8 px-2.5 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-medium text-gray-700"
+                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black text-gray-700"
                     >
-                      <option value="none">none</option>
+                      <option value="none">—</option>
                       <option value="new">Новинка</option>
                       <option value="hit">Хіт</option>
                       <option value="sale">Акція</option>

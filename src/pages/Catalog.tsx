@@ -14,6 +14,7 @@ import {
   Truck,
   ShieldCheck,
   Layers,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import {
@@ -25,7 +26,16 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../firebase';
-import { CATEGORIES, type CartItem, type Product, type ProductBadge } from '../types';
+import {
+  CATEGORIES,
+  SEASONS,
+  MATERIALS,
+  COLORS,
+  LININGS,
+  type CartItem,
+  type Product,
+  type ProductBadge,
+} from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { ProductCard } from '../components/ProductCard';
@@ -52,6 +62,11 @@ export const Catalog = ({
   const [activeCategory, setActiveCategory] = useState<string>('Всі');
   const [searchTerm, setSearchTerm] = useState('');
   const [onlyInStock, setOnlyInStock] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [seasonFilter, setSeasonFilter] = useState('');
+  const [materialFilter, setMaterialFilter] = useState('');
+  const [colorFilter, setColorFilter] = useState('');
+  const [liningFilter, setLiningFilter] = useState('');
   const [sortBy, setSortBy] = useState<'name' | 'price-asc' | 'price-desc'>('name');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
@@ -93,6 +108,10 @@ export const Catalog = ({
             images: Array.isArray(data.images) ? data.images : [],
             description: data.description || '',
             badge: (data.badge as ProductBadge) || 'none',
+            season: data.season || '',
+            material: data.material || '',
+            color: data.color || '',
+            lining: data.lining || '',
             legacyPrice: typeof data.price === 'number' ? data.price : undefined,
           } as Product;
         });
@@ -160,16 +179,34 @@ export const Catalog = ({
 
   const inStockCount = useMemo(() => products.filter((p) => p.inStock).length, [products]);
 
+  const activeFiltersCount = [seasonFilter, materialFilter, colorFilter, liningFilter].filter(
+    Boolean
+  ).length;
+
+  const clearSpecFilters = () => {
+    setSeasonFilter('');
+    setMaterialFilter('');
+    setColorFilter('');
+    setLiningFilter('');
+  };
+
   const filteredProducts = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const list = products.filter((p) => {
       if (activeCategory !== 'Всі' && p.category !== activeCategory) return false;
       if (onlyInStock && !p.inStock) return false;
+      if (seasonFilter && p.season !== seasonFilter) return false;
+      if (materialFilter && p.material !== materialFilter) return false;
+      if (colorFilter && p.color !== colorFilter) return false;
+      if (liningFilter && p.lining !== liningFilter) return false;
       if (q) {
         const matchesName = p.name.toLowerCase().includes(q);
         const matchesCat = p.category.toLowerCase().includes(q);
         const matchesDesc = (p.description || '').toLowerCase().includes(q);
-        if (!matchesName && !matchesCat && !matchesDesc) return false;
+        const matchesSpecs = [p.season, p.material, p.color, p.lining]
+          .filter(Boolean)
+          .some((s) => s!.toLowerCase().includes(q));
+        if (!matchesName && !matchesCat && !matchesDesc && !matchesSpecs) return false;
       }
       return true;
     });
@@ -184,7 +221,18 @@ export const Catalog = ({
       }
       return a.name.localeCompare(b.name, 'uk');
     });
-  }, [products, activeCategory, onlyInStock, searchTerm, sortBy, canViewPrices]);
+  }, [
+    products,
+    activeCategory,
+    onlyInStock,
+    seasonFilter,
+    materialFilter,
+    colorFilter,
+    liningFilter,
+    searchTerm,
+    sortBy,
+    canViewPrices,
+  ]);
 
   const handleOpenProduct = (p: Product) => {
     setSelectedProductId(p.id);
@@ -421,6 +469,25 @@ export const Catalog = ({
               Тільки в наявності
             </button>
 
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((v) => !v)}
+              className={cn(
+                'inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl text-xs font-bold border transition-colors duration-150 shadow-sm',
+                filtersOpen || activeFiltersCount > 0
+                  ? 'bg-zinc-950 text-white border-zinc-950'
+                  : 'bg-white text-zinc-700 border-gray-200 hover:border-zinc-400 hover:text-zinc-950'
+              )}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              <span>Фільтри</span>
+              {activeFiltersCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-zinc-950 text-[10px] font-black leading-none tabular-nums">
+                  {activeFiltersCount}
+                </span>
+              )}
+            </button>
+
             {canViewPrices && (
               <select
                 value={sortBy}
@@ -434,6 +501,77 @@ export const Catalog = ({
             )}
           </div>
         </div>
+
+        {/* Collapsible Specs Filter Panel */}
+        {filtersOpen && (
+          <div className="bg-white border border-gray-200 rounded-2xl p-3.5 shadow-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <select
+                value={seasonFilter}
+                onChange={(e) => setSeasonFilter(e.target.value)}
+                className="h-9 px-3 rounded-xl text-xs font-semibold text-zinc-800 bg-gray-50 border border-gray-200 focus:border-zinc-900 outline-none"
+              >
+                <option value="">Сезон: Всі</option>
+                {SEASONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={materialFilter}
+                onChange={(e) => setMaterialFilter(e.target.value)}
+                className="h-9 px-3 rounded-xl text-xs font-semibold text-zinc-800 bg-gray-50 border border-gray-200 focus:border-zinc-900 outline-none"
+              >
+                <option value="">Матеріал: Всі</option>
+                {MATERIALS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={colorFilter}
+                onChange={(e) => setColorFilter(e.target.value)}
+                className="h-9 px-3 rounded-xl text-xs font-semibold text-zinc-800 bg-gray-50 border border-gray-200 focus:border-zinc-900 outline-none"
+              >
+                <option value="">Колір: Всі</option>
+                {COLORS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={liningFilter}
+                onChange={(e) => setLiningFilter(e.target.value)}
+                className="h-9 px-3 rounded-xl text-xs font-semibold text-zinc-800 bg-gray-50 border border-gray-200 focus:border-zinc-900 outline-none"
+              >
+                <option value="">Підкладка: Всі</option>
+                {LININGS.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {activeFiltersCount > 0 && (
+              <div className="flex justify-end mt-2.5">
+                <button
+                  type="button"
+                  onClick={clearSpecFilters}
+                  className="text-xs font-bold text-zinc-500 hover:text-zinc-950 transition-colors"
+                >
+                  Скинути фільтри ({activeFiltersCount})
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Categories */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">

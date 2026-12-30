@@ -28,6 +28,7 @@ import {
   Download,
   Upload,
   Save,
+  Copy,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -54,11 +55,15 @@ import {
 import {
   AVAILABLE_SIZES,
   CATEGORIES,
-  PRODUCT_BADGE_META,
+  SEASONS,
+  MATERIALS,
+  COLORS,
+  LININGS,
   type Product,
   type ProductBadge,
 } from '../../types';
 import { useCurrency } from '../../context/SettingsContext';
+import { compressImageToWebp } from '../../lib/imageUtils';
 import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
 
 interface SortableImageProps {
@@ -127,6 +132,10 @@ const initialFormState: Partial<Product> = {
   inStock: true,
   description: '',
   badge: 'none',
+  season: '',
+  material: '',
+  color: '',
+  lining: '',
 };
 
 export const AdminProductsTab = () => {
@@ -172,6 +181,10 @@ export const AdminProductsTab = () => {
               images: Array.isArray(data.images) ? data.images : [],
               description: data.description || '',
               badge: (data.badge as ProductBadge) || 'none',
+              season: data.season || '',
+              material: data.material || '',
+              color: data.color || '',
+              lining: data.lining || '',
               legacyPrice: typeof data.price === 'number' ? data.price : undefined,
             } as Product;
           })
@@ -300,7 +313,32 @@ export const AdminProductsTab = () => {
       inStock: product.inStock,
       description: product.description || '',
       badge: product.badge || 'none',
+      season: product.season || '',
+      material: product.material || '',
+      color: product.color || '',
+      lining: product.lining || '',
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const duplicateProduct = (product: Product) => {
+    setEditingId(null);
+    setUploadSessionId(Math.random().toString(36).substring(7));
+    setNewProduct({
+      name: `${product.name} (копія)`,
+      category: product.category,
+      price: product.price ?? 0,
+      sizes: [...product.sizes],
+      images: [],
+      inStock: product.inStock,
+      description: product.description || '',
+      badge: product.badge || 'none',
+      season: product.season || '',
+      material: product.material || '',
+      color: product.color || '',
+      lining: product.lining || '',
+    });
+    toast.info('Модель скопійовано у форму — змініть назву, колір та додайте фото');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -321,9 +359,11 @@ export const AdminProductsTab = () => {
         .replace(/[^a-z0-9]/gi, '_')
         .toLowerCase();
       const folder = productName || editingId || `new_${uploadSessionId}`;
-      for (const file of Array.from(files)) {
-        const fileRef = ref(storage, `products/${folder}/${file.name}`);
-        const snapshot = await uploadBytes(fileRef, file);
+      for (const rawFile of Array.from(files)) {
+        const compressed = await compressImageToWebp(rawFile);
+        const safeName = `${Date.now()}_${compressed.name.replace(/[^a-z0-9._-]/gi, '_')}`;
+        const fileRef = ref(storage, `products/${folder}/${safeName}`);
+        const snapshot = await uploadBytes(fileRef, compressed);
         const url = await getDownloadURL(snapshot.ref);
         if (!newProduct.images?.includes(url)) {
           uploadedUrls.push(url);
@@ -334,7 +374,7 @@ export const AdminProductsTab = () => {
           ...prev,
           images: [...(prev.images || []), ...uploadedUrls],
         }));
-        toast.success('Фото завантажено');
+        toast.success('Фото оптимізовано (WebP) та завантажено');
       }
     } catch (err) {
       console.error('Upload error:', err);
@@ -378,6 +418,10 @@ export const AdminProductsTab = () => {
         inStock: newProduct.inStock !== false,
         description: (newProduct.description || '').trim(),
         badge: (newProduct.badge as ProductBadge) || 'none',
+        season: newProduct.season || '',
+        material: newProduct.material || '',
+        color: newProduct.color || '',
+        lining: newProduct.lining || '',
       };
       const numericPrice = Number(newProduct.price) || 0;
 
@@ -418,16 +462,19 @@ export const AdminProductsTab = () => {
   };
 
   const enterBulkMode = () => {
-    const drafts: Record<
-      string,
-      { price: number; category: string; inStock: boolean; badge: ProductBadge }
-    > = {};
+    const drafts: Record<string, BulkDraft> = {};
     products.forEach((p) => {
       drafts[p.id] = {
+        name: p.name,
         price: p.price ?? 0,
         category: p.category,
         inStock: p.inStock,
         badge: p.badge || 'none',
+        sizes: p.sizes || [],
+        season: p.season || '',
+        material: p.material || '',
+        color: p.color || '',
+        lining: p.lining || '',
       };
     });
     setBulkDrafts(drafts);
@@ -453,16 +500,31 @@ export const AdminProductsTab = () => {
         const d = bulkDrafts[p.id];
         if (!d) continue;
         const priceChanged = (p.price ?? 0) !== Number(d.price);
+        const sizesChanged =
+          (p.sizes || []).length !== (d.sizes || []).length ||
+          [...(p.sizes || [])].sort().join(',') !== [...(d.sizes || [])].sort().join(',');
         const metaChanged =
+          p.name !== d.name.trim() ||
           p.category !== d.category ||
           p.inStock !== d.inStock ||
-          (p.badge || 'none') !== d.badge;
+          (p.badge || 'none') !== d.badge ||
+          sizesChanged ||
+          (p.season || '') !== (d.season || '') ||
+          (p.material || '') !== (d.material || '') ||
+          (p.color || '') !== (d.color || '') ||
+          (p.lining || '') !== (d.lining || '');
 
         if (metaChanged) {
           batch.update(doc(db, 'products', p.id), {
+            name: d.name.trim() || p.name,
             category: d.category,
             inStock: d.inStock,
             badge: d.badge,
+            sizes: d.sizes,
+            season: d.season || '',
+            material: d.material || '',
+            color: d.color || '',
+            lining: d.lining || '',
           });
           opsInBatch += 1;
           changed += 1;
@@ -493,8 +555,37 @@ export const AdminProductsTab = () => {
     }
   };
 
+  const handleBulkDelete = async (ids: string[]) => {
+    try {
+      for (let i = 0; i < ids.length; i += 200) {
+        const chunk = ids.slice(i, i + 200);
+        const batch = writeBatch(db);
+        chunk.forEach((id) => {
+          batch.delete(doc(db, 'products', id));
+          batch.delete(doc(db, 'product_prices', id));
+        });
+        await batch.commit();
+      }
+      toast.success(`Видалено ${ids.length} товарів`);
+    } catch (err) {
+      console.error('Bulk delete error:', err);
+      toast.error('Помилка масового видалення');
+    }
+  };
+
   const handleExportCsv = () => {
-    const header = ['id', 'name', 'category', 'price_usd', 'inStock', 'badge'].join(',');
+    const header = [
+      'id',
+      'name',
+      'category',
+      'price_usd',
+      'inStock',
+      'badge',
+      'season',
+      'material',
+      'color',
+      'lining',
+    ].join(',');
     const rows = products.map((p) =>
       [
         p.id,
@@ -503,6 +594,10 @@ export const AdminProductsTab = () => {
         p.price ?? 0,
         p.inStock ? '1' : '0',
         p.badge || 'none',
+        `"${(p.season || '').replace(/"/g, '""')}"`,
+        `"${(p.material || '').replace(/"/g, '""')}"`,
+        `"${(p.color || '').replace(/"/g, '""')}"`,
+        `"${(p.lining || '').replace(/"/g, '""')}"`,
       ].join(',')
     );
     const csv = '\uFEFF' + [header, ...rows].join('\n');
@@ -540,7 +635,18 @@ export const AdminProductsTab = () => {
 
       for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(splitRegex).map((c) => c.replace(/^"|"$/g, '').trim());
-        const [idOrEmpty, name, category, priceStr, stockStr, badgeStr] = cols;
+        const [
+          idOrEmpty,
+          name,
+          category,
+          priceStr,
+          stockStr,
+          badgeStr,
+          seasonStr,
+          materialStr,
+          colorStr,
+          liningStr,
+        ] = cols;
         const match =
           products.find((p) => p.id === idOrEmpty) ||
           products.find((p) => p.name.toLowerCase() === (name || '').toLowerCase());
@@ -556,6 +662,10 @@ export const AdminProductsTab = () => {
           ...(category ? { category } : {}),
           inStock,
           badge,
+          ...(seasonStr !== undefined ? { season: seasonStr } : {}),
+          ...(materialStr !== undefined ? { material: materialStr } : {}),
+          ...(colorStr !== undefined ? { color: colorStr } : {}),
+          ...(liningStr !== undefined ? { lining: liningStr } : {}),
         });
         opsInBatch += 1;
         if (!isNaN(price) && price >= 0) {
@@ -628,6 +738,17 @@ export const AdminProductsTab = () => {
         <div className="lg:col-span-1">
           <form
             onSubmit={handleSave}
+            onPaste={(e) => {
+              const items = Array.from(e.clipboardData.items || []) as DataTransferItem[];
+              const imageFiles = items
+                .filter((it) => it.type.startsWith('image/'))
+                .map((it) => it.getAsFile())
+                .filter((f): f is File => Boolean(f));
+              if (imageFiles.length > 0) {
+                e.preventDefault();
+                processFiles(imageFiles);
+              }
+            }}
             className="bg-white p-5 border border-gray-100 rounded-3xl space-y-4 sticky top-20 max-h-[85vh] overflow-y-auto shadow-sm"
           >
             <div className="flex justify-between items-center">
@@ -709,6 +830,80 @@ export const AdminProductsTab = () => {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Сезон
+                  </label>
+                  <select
+                    value={newProduct.season || ''}
+                    onChange={(e) => setNewProduct({ ...newProduct, season: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                  >
+                    <option value="">Не вказано</option>
+                    {SEASONS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Матеріал
+                  </label>
+                  <select
+                    value={newProduct.material || ''}
+                    onChange={(e) => setNewProduct({ ...newProduct, material: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                  >
+                    <option value="">Не вказано</option>
+                    {MATERIALS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Колір
+                  </label>
+                  <select
+                    value={newProduct.color || ''}
+                    onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                  >
+                    <option value="">Не вказано</option>
+                    {COLORS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Підкладка
+                  </label>
+                  <select
+                    value={newProduct.lining || ''}
+                    onChange={(e) => setNewProduct({ ...newProduct, lining: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
+                  >
+                    <option value="">Не вказано</option>
+                    {LININGS.map((l) => (
+                      <option key={l} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
                   Опис (опціонально)
@@ -748,6 +943,18 @@ export const AdminProductsTab = () => {
                     </button>
                     <button
                       type="button"
+                      onClick={() =>
+                        setNewProduct({
+                          ...newProduct,
+                          sizes: ['40', '41', '42', '43', '44', '45', '46'],
+                        })
+                      }
+                      className="text-[9px] text-gray-400 hover:text-black font-bold uppercase"
+                    >
+                      40-46
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setNewProduct({ ...newProduct, sizes: [] })}
                       className="text-[9px] text-red-400 hover:text-red-600 font-bold uppercase"
                     >
@@ -775,9 +982,12 @@ export const AdminProductsTab = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
-                  Фотографії
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Фотографії
+                  </label>
+                  <span className="text-[9px] text-gray-400">WebP авто • Ctrl+V</span>
+                </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   <DndContext
                     sensors={sensors}
@@ -962,6 +1172,7 @@ export const AdminProductsTab = () => {
               saving={savingBulk}
               onSave={handleSaveBulk}
               onCancel={() => setBulkMode(false)}
+              onBulkDelete={handleBulkDelete}
             />
           ) : (
           <div className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm">
@@ -1093,6 +1304,13 @@ export const AdminProductsTab = () => {
                             </div>
                           ) : (
                             <>
+                              <button
+                                onClick={() => duplicateProduct(product)}
+                                className="p-1.5 hover:bg-gray-100 text-gray-400 hover:text-black rounded-lg"
+                                title="Дублювати модель (для іншого кольору)"
+                              >
+                                <Copy className="w-4 h-4" />
+                              </button>
                               <button
                                 onClick={() => startEdit(product)}
                                 className="p-1.5 hover:bg-gray-100 text-gray-400 hover:text-black rounded-lg"
