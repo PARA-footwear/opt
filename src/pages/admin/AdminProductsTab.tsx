@@ -31,6 +31,7 @@ import {
   Save,
   Copy,
   FileSpreadsheet,
+  FileDown,
   Flame,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -68,6 +69,7 @@ import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
 import { ExcelBulkImportModal } from './ExcelBulkImportModal';
 import { CostSyncModal } from './CostSyncModal';
 import { HitsOrderModal } from './HitsOrderModal';
+import { AdminPdfExportModal } from './AdminPdfExportModal';
 
 interface SortableImageProps {
   key?: React.Key;
@@ -189,6 +191,7 @@ export const AdminProductsTab = () => {
   const [excelImportOpen, setExcelImportOpen] = useState(false);
   const [costSyncOpen, setCostSyncOpen] = useState(false);
   const [hitsOrderOpen, setHitsOrderOpen] = useState(false);
+  const [pdfExportOpen, setPdfExportOpen] = useState(false);
   const [bulkDrafts, setBulkDrafts] = useState<Record<string, BulkDraft>>({});
   const [savingBulk, setSavingBulk] = useState(false);
   const [restoredDraftsChecked, setRestoredDraftsChecked] = useState(false);
@@ -1630,6 +1633,15 @@ export const AdminProductsTab = () => {
                     <Flame className="w-3.5 h-3.5 text-amber-500" />
                     Порядок хітів ({products.filter((p) => p.badge === 'hit').length})
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setPdfExportOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
+                    title="Згенерувати брендовий Lookbook або прайс-лист у PDF"
+                  >
+                    <FileDown className="w-3.5 h-3.5" />
+                    PDF / Lookbook
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1942,6 +1954,14 @@ export const AdminProductsTab = () => {
         <HitsOrderModal
           products={products}
           onClose={() => setHitsOrderOpen(false)}
+        />
+      )}
+
+      {pdfExportOpen && (
+        <AdminPdfExportModal
+          products={products}
+          initialCategory={adminCategory}
+          onClose={() => setPdfExportOpen(false)}
         />
       )}
     </div>

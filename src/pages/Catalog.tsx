@@ -10,7 +10,6 @@ import {
   X,
   LayoutGrid,
   Table2,
-  FileDown,
   Truck,
   ShieldCheck,
   Layers,
@@ -37,9 +36,6 @@ import { useSettings } from '../context/SettingsContext';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
 import { QuickOrderTable } from '../components/QuickOrderTable';
-import { openPrintablePriceList } from '../lib/printTemplates';
-import { openLookbookPdf } from '../lib/lookbookTemplate';
-import { getEffectivePrice } from '../lib/pricing';
 
 const AdminQuickEditModal = lazy(() =>
   import('../components/AdminQuickEditModal').then((m) => ({ default: m.AdminQuickEditModal }))
@@ -90,10 +86,6 @@ export const Catalog = ({
   const [liningFilter, setLiningFilter] = useState('');
   const [sortBy, setSortBy] = useState<'name' | 'price-asc' | 'price-desc'>('name');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
-  const [pdfModalOpen, setPdfModalOpen] = useState(false);
-  const [pdfMarkup, setPdfMarkup] = useState<number>(0);
-  const [pdfMode, setPdfMode] = useState<'lookbook' | 'photos' | 'table'>('lookbook');
-  const [pdfHidePrices, setPdfHidePrices] = useState<boolean>(false);
 
   // Handle ?invite=CODE in URL (wait for auth to finish so approved users don't see a flash)
   useEffect(() => {
@@ -106,21 +98,6 @@ export const Catalog = ({
       setSearchParams(next, { replace: true });
     }
   }, [authLoading, searchParams, canViewPrices, openAccessModal, setSearchParams]);
-
-  // Escape & body scroll lock for PDF export modal
-  useEffect(() => {
-    if (!pdfModalOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPdfModalOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [pdfModalOpen]);
 
   // Sync modal with ?product=ID so phone Back gesture / browser Back closes the modal cleanly
   useEffect(() => {
@@ -315,47 +292,6 @@ export const Catalog = ({
     }
   };
 
-  const handleExportPdf = () => {
-    const listForPdf = filteredProducts.map((p) => ({
-      ...p,
-      price: getEffectivePrice(p.price, vipDiscount),
-    }));
-    const opened =
-      pdfMode === 'lookbook'
-        ? openLookbookPdf({
-            products: listForPdf,
-            rate,
-            showPrices: canViewPrices,
-            hidePrices: pdfHidePrices,
-            markupPercent: pdfMarkup,
-            collectionTitle: activeCategory === 'Всі' ? undefined : activeCategory,
-            seasonLabel: seasonFilter || undefined,
-            siteUrl: `${window.location.origin}${window.location.pathname}`,
-            contacts: {
-              phone: settings.managerPhone,
-              telegram: settings.managerTelegram,
-              viber: settings.managerViber,
-              wholesaleNotice: settings.wholesaleNotice,
-            },
-          })
-        : openPrintablePriceList({
-            products: listForPdf,
-            rate,
-            showPrices: canViewPrices && !pdfHidePrices,
-            markupPercent: pdfMarkup,
-            mode: pdfMode,
-            title:
-              activeCategory === 'Всі'
-                ? 'BRAXTON.OPT — Оптовий каталог'
-                : `BRAXTON.OPT — ${activeCategory}`,
-          });
-    if (!opened) {
-      toast.error('Браузер заблокував спливаюче вікно. Дозвольте спливаючі вікна для збереження PDF.');
-      return;
-    }
-    setPdfModalOpen(false);
-  };
-
   const resetAllFilters = () => {
     setSearchTerm('');
     setActiveCategory('Всі');
@@ -520,14 +456,6 @@ export const Catalog = ({
                 <span>Viber</span>
               </a>
             )}
-            <button
-              type="button"
-              onClick={() => setPdfModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors duration-150"
-            >
-              <FileDown className="w-3.5 h-3.5 shrink-0" />
-              <span>PDF-прайс</span>
-            </button>
           </div>
         </div>
       )}
@@ -786,162 +714,6 @@ export const Catalog = ({
           </Suspense>
         );
       })()}
-
-      {/* PDF Export Modal */}
-      {pdfModalOpen && (
-        <div
-          className="fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setPdfModalOpen(false)}
-        >
-          <div
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-black text-lg text-gray-900">Експорт PDF-прайсу</h3>
-              <button
-                onClick={() => setPdfModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-gray-100 text-gray-400"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-xs text-gray-500 leading-relaxed">
-              {(() => {
-                const count = filteredProducts.filter((p) => p.inStock).length;
-                return `Сформує каталог моделей у наявності (${count} ${pluralUk(count, ['модель', 'моделі', 'моделей'])}) з фото, розмірами та цінами. Якщо ви формуєте каталог для своїх покупців — можете одразу додати свою націнку.`;
-              })()}
-            </p>
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                Формат PDF
-              </label>
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setPdfMode('lookbook')}
-                  className={cn(
-                    'w-full p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2',
-                    pdfMode === 'lookbook'
-                      ? 'bg-zinc-950 border-zinc-950 text-white'
-                      : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
-                  )}
-                >
-                  <div>
-                    <div className="text-xs font-bold flex items-center gap-1.5">
-                      <span>Брендовий Lookbook</span>
-                      <span
-                        className={cn(
-                          'text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full font-extrabold',
-                          pdfMode === 'lookbook'
-                            ? 'bg-emerald-500 text-white'
-                            : 'bg-emerald-100 text-emerald-800'
-                        )}
-                      >
-                        Журнал
-                      </span>
-                    </div>
-                    <div
-                      className={cn(
-                        'text-[10px] mt-0.5',
-                        pdfMode === 'lookbook' ? 'text-gray-300' : 'text-gray-400'
-                      )}
-                    >
-                      Обкладинка • 2 моделі/стор. з кількома ракурсами • Контакти та QR
-                    </div>
-                  </div>
-                </button>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPdfMode('photos')}
-                    className={cn(
-                      'p-2.5 rounded-xl border text-left transition-all',
-                      pdfMode === 'photos'
-                        ? 'bg-zinc-950 border-zinc-950 text-white'
-                        : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
-                    )}
-                  >
-                    <div className="text-xs font-bold">Каталог з фото</div>
-                    <div className={cn('text-[10px] mt-0.5', pdfMode === 'photos' ? 'text-gray-300' : 'text-gray-400')}>
-                      Компактно • 12 на стор.
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPdfMode('table')}
-                    className={cn(
-                      'p-2.5 rounded-xl border text-left transition-all',
-                      pdfMode === 'table'
-                        ? 'bg-zinc-950 border-zinc-950 text-white'
-                        : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
-                    )}
-                  >
-                    <div className="text-xs font-bold">Таблиця (без фото)</div>
-                    <div className={cn('text-[10px] mt-0.5', pdfMode === 'table' ? 'text-gray-300' : 'text-gray-400')}>
-                      Миттєво • легкий файл
-                    </div>
-                  </button>
-                </div>
-              </div>
-              {pdfMode === 'lookbook' &&
-                filteredProducts.filter((p) => p.inStock).length > 40 && (
-                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug">
-                    Зараз обрано {filteredProducts.filter((p) => p.inStock).length} моделей (≈{' '}
-                    {Math.ceil(filteredProducts.filter((p) => p.inStock).length / 2) + 2} стор.). Для
-                    легшого лукбуку можна попередньо обрати потрібну категорію чи сезон.
-                  </p>
-                )}
-            </div>
-            <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-gray-50 border border-gray-200 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={pdfHidePrices}
-                onChange={(e) => setPdfHidePrices(e.target.checked)}
-                className="w-4 h-4 rounded accent-zinc-950"
-              />
-              <div>
-                <div className="text-xs font-bold text-gray-800">Приховати ціни</div>
-                <div className="text-[10px] text-gray-500">
-                  Вітринний лукбук для розсилки без оптових цін
-                </div>
-              </div>
-            </label>
-            {!pdfHidePrices && (
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                  Додати націнку до цін (%, 0 = оптові ціни)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={300}
-                  value={pdfMarkup}
-                  onChange={(e) => setPdfMarkup(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold"
-                />
-              </div>
-            )}
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPdfModalOpen(false)}
-                className="flex-1 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-sm font-bold text-gray-700"
-              >
-                Скасувати
-              </button>
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                className="flex-1 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-sm font-bold text-white inline-flex items-center justify-center gap-1.5"
-              >
-                <FileDown className="w-4 h-4" />
-                Відкрити PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
