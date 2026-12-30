@@ -59,6 +59,7 @@ import {
   type ProductBadge,
 } from '../../types';
 import { useCurrency } from '../../context/SettingsContext';
+import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
 
 interface SortableImageProps {
   key?: React.Key;
@@ -142,9 +143,7 @@ export const AdminProductsTab = () => {
   const [inlinePriceEditId, setInlinePriceEditId] = useState<string | null>(null);
   const [inlinePriceValue, setInlinePriceValue] = useState<string>('');
   const [bulkMode, setBulkMode] = useState(false);
-  const [bulkDrafts, setBulkDrafts] = useState<
-    Record<string, { price: number; category: string; inStock: boolean; badge: ProductBadge }>
-  >({});
+  const [bulkDrafts, setBulkDrafts] = useState<Record<string, BulkDraft>>({});
   const [savingBulk, setSavingBulk] = useState(false);
   const [newProduct, setNewProduct] = useState<Partial<Product>>(initialFormState);
   const [uploadSessionId, setUploadSessionId] = useState(() =>
@@ -528,19 +527,26 @@ export const AdminProductsTab = () => {
         toast.error('Файл порожній');
         return;
       }
+      // Auto-detect semicolon (Windows Excel) vs comma delimiter
+      const delimiter = lines[0].includes(';') && !lines[0].includes(',') ? ';' : ',';
+      const splitRegex =
+        delimiter === ';'
+          ? /;(?=(?:[^"]*"[^"]*")*[^"]*$)/
+          : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/;
+
       let batch = writeBatch(db);
       let opsInBatch = 0;
       let updated = 0;
 
       for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.replace(/^"|"$/g, '').trim());
+        const cols = lines[i].split(splitRegex).map((c) => c.replace(/^"|"$/g, '').trim());
         const [idOrEmpty, name, category, priceStr, stockStr, badgeStr] = cols;
         const match =
           products.find((p) => p.id === idOrEmpty) ||
           products.find((p) => p.name.toLowerCase() === (name || '').toLowerCase());
         if (!match) continue;
 
-        const price = Number(priceStr);
+        const price = Number((priceStr || '').replace(',', '.'));
         const inStock = stockStr !== '0' && stockStr?.toLowerCase() !== 'false';
         const badge = (['none', 'new', 'hit', 'sale', 'low'].includes(badgeStr)
           ? badgeStr
@@ -617,7 +623,8 @@ export const AdminProductsTab = () => {
       )}
 
       <div className="grid lg:grid-cols-3 gap-8">
-        {/* Form */}
+        {/* Form (hidden in full-width Excel bulk mode) */}
+        {!bulkMode && (
         <div className="lg:col-span-1">
           <form
             onSubmit={handleSave}
@@ -862,9 +869,10 @@ export const AdminProductsTab = () => {
             </button>
           </form>
         </div>
+        )}
 
         {/* Product List */}
-        <div className="lg:col-span-2 space-y-4">
+        <div className={cn(bulkMode ? 'lg:col-span-3' : 'lg:col-span-2', 'space-y-4')}>
           <div className="bg-white p-4 border border-gray-100 rounded-3xl space-y-3 shadow-sm">
             <div className="flex flex-col md:flex-row gap-3 justify-between">
               <div className="relative flex-1 min-w-[200px]">
@@ -946,85 +954,15 @@ export const AdminProductsTab = () => {
           </div>
 
           {bulkMode ? (
-            <div className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-zinc-950 text-white uppercase tracking-wider text-[10px]">
-                    <tr>
-                      <th className="px-3 py-3">Модель</th>
-                      <th className="px-2 py-3">Категорія</th>
-                      <th className="px-2 py-3">Ціна ($)</th>
-                      <th className="px-2 py-3">Бейдж</th>
-                      <th className="px-2 py-3 text-center">Наявність</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {filteredProducts.map((p) => {
-                      const d = bulkDrafts[p.id] || {
-                        price: p.price ?? 0,
-                        category: p.category,
-                        inStock: p.inStock,
-                        badge: p.badge || 'none',
-                      };
-                      const updateDraft = (patch: Partial<typeof d>) =>
-                        setBulkDrafts((prev) => ({ ...prev, [p.id]: { ...d, ...patch } }));
-                      return (
-                        <tr key={p.id} className="hover:bg-gray-50">
-                          <td className="px-3 py-2 font-bold text-gray-900 whitespace-nowrap">
-                            {p.name}
-                          </td>
-                          <td className="px-2 py-2">
-                            <select
-                              value={d.category}
-                              onChange={(e) => updateDraft({ category: e.target.value })}
-                              className="px-2 py-1 rounded-lg border border-gray-200 bg-white font-medium outline-none focus:border-black"
-                            >
-                              {CATEGORIES.map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className="px-2 py-2">
-                            <input
-                              type="number"
-                              step="0.5"
-                              value={d.price}
-                              onChange={(e) => updateDraft({ price: Number(e.target.value) })}
-                              className="w-20 px-2 py-1 rounded-lg border border-gray-200 font-bold outline-none focus:border-black"
-                            />
-                          </td>
-                          <td className="px-2 py-2">
-                            <select
-                              value={d.badge}
-                              onChange={(e) =>
-                                updateDraft({ badge: e.target.value as ProductBadge })
-                              }
-                              className="px-2 py-1 rounded-lg border border-gray-200 bg-white font-medium outline-none focus:border-black"
-                            >
-                              <option value="none">—</option>
-                              <option value="new">Новинка</option>
-                              <option value="hit">Хіт</option>
-                              <option value="sale">Акція</option>
-                              <option value="low">Закінчується</option>
-                            </select>
-                          </td>
-                          <td className="px-2 py-2 text-center">
-                            <input
-                              type="checkbox"
-                              checked={d.inStock}
-                              onChange={(e) => updateDraft({ inStock: e.target.checked })}
-                              className="w-4 h-4 accent-emerald-600 cursor-pointer"
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <BulkProductSheet
+              products={products}
+              filteredProducts={filteredProducts}
+              drafts={bulkDrafts}
+              setDrafts={setBulkDrafts}
+              saving={savingBulk}
+              onSave={handleSaveBulk}
+              onCancel={() => setBulkMode(false)}
+            />
           ) : (
           <div className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm">
             <div className="hidden md:block overflow-x-auto">

@@ -1,0 +1,608 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Save, X, CheckSquare, Square, RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/src/lib/utils';
+import { CATEGORIES, type Product, type ProductBadge } from '../../types';
+
+export interface BulkDraft {
+  price: number;
+  category: string;
+  inStock: boolean;
+  badge: ProductBadge;
+}
+
+interface BulkProductSheetProps {
+  products: Product[];
+  filteredProducts: Product[];
+  drafts: Record<string, BulkDraft>;
+  setDrafts: React.Dispatch<React.SetStateAction<Record<string, BulkDraft>>>;
+  saving: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+}
+
+export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
+  products,
+  filteredProducts,
+  drafts,
+  setDrafts,
+  saving,
+  onSave,
+  onCancel,
+}) => {
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [lastClickedIdx, setLastClickedIdx] = useState<number | null>(null);
+  const [isDragSelecting, setIsDragSelecting] = useState(false);
+  const dragModeRef = useRef<'select' | 'deselect'>('select');
+  const priceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  // Bulk toolbar inputs
+  const [bulkPrice, setBulkPrice] = useState('');
+  const [bulkDelta, setBulkDelta] = useState('');
+  const [bulkCategory, setBulkCategory] = useState('');
+  const [bulkBadge, setBulkBadge] = useState<'' | ProductBadge>('');
+
+  useEffect(() => {
+    const stopDrag = () => setIsDragSelecting(false);
+    window.addEventListener('mouseup', stopDrag);
+    return () => window.removeEventListener('mouseup', stopDrag);
+  }, []);
+
+  const getDraft = (p: Product): BulkDraft =>
+    drafts[p.id] || {
+      price: p.price ?? 0,
+      category: p.category,
+      inStock: p.inStock,
+      badge: p.badge || 'none',
+    };
+
+  const updateRow = (id: string, p: Product, patch: Partial<BulkDraft>) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [id]: { ...(prev[id] || getDraft(p)), ...patch },
+    }));
+  };
+
+  const changedCount = useMemo(() => {
+    let count = 0;
+    for (const p of products) {
+      const d = drafts[p.id];
+      if (!d) continue;
+      if (
+        (p.price ?? 0) !== Number(d.price) ||
+        p.category !== d.category ||
+        p.inStock !== d.inStock ||
+        (p.badge || 'none') !== d.badge
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [products, drafts]);
+
+  const allFilteredSelected =
+    filteredProducts.length > 0 && filteredProducts.every((p) => selectedIds.has(p.id));
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        filteredProducts.forEach((p) => next.delete(p.id));
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        filteredProducts.forEach((p) => next.add(p.id));
+        return next;
+      });
+    }
+  };
+
+  const handleRowSelectClick = (idx: number, id: string, shiftKey: boolean) => {
+    if (shiftKey && lastClickedIdx !== null) {
+      const start = Math.min(lastClickedIdx, idx);
+      const end = Math.max(lastClickedIdx, idx);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (let i = start; i <= end; i++) {
+          if (filteredProducts[i]) next.add(filteredProducts[i].id);
+        }
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      setLastClickedIdx(idx);
+    }
+  };
+
+  const handleRowMouseDown = (idx: number, id: string, e: React.MouseEvent) => {
+    if (e.shiftKey) {
+      e.preventDefault();
+      handleRowSelectClick(idx, id, true);
+      return;
+    }
+    e.preventDefault();
+    const willSelect = !selectedIds.has(id);
+    dragModeRef.current = willSelect ? 'select' : 'deselect';
+    setIsDragSelecting(true);
+    setLastClickedIdx(idx);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (willSelect) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const handleRowMouseEnter = (id: string) => {
+    if (!isDragSelecting) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (dragModeRef.current === 'select') next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const applyToSelected = (updater: (d: BulkDraft) => Partial<BulkDraft>, label: string) => {
+    if (selectedIds.size === 0) {
+      toast.error('Спочатку виділіть рядки (клік, Shift+клік або потягніть мишкою)');
+      return;
+    }
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (const p of products) {
+        if (!selectedIds.has(p.id)) continue;
+        const current = next[p.id] || {
+          price: p.price ?? 0,
+          category: p.category,
+          inStock: p.inStock,
+          badge: p.badge || 'none',
+        };
+        next[p.id] = { ...current, ...updater(current) };
+      }
+      return next;
+    });
+    toast.success(`${label} (${selectedIds.size} шт.)`);
+  };
+
+  const handleApplyExactPrice = () => {
+    const val = Number(bulkPrice.replace(',', '.'));
+    if (bulkPrice.trim() === '' || isNaN(val) || val < 0) {
+      toast.error('Введіть коректну ціну');
+      return;
+    }
+    applyToSelected(() => ({ price: val }), `Ціну $${val} встановлено`);
+    setBulkPrice('');
+  };
+
+  const handleApplyDeltaPrice = (mode: 'usd' | 'pct') => {
+    const raw = Number(bulkDelta.replace(',', '.'));
+    if (bulkDelta.trim() === '' || isNaN(raw) || raw === 0) {
+      toast.error('Введіть число, напр. 2 або -1');
+      return;
+    }
+    applyToSelected(
+      (d) => {
+        const nextPrice =
+          mode === 'usd'
+            ? Math.max(0, Number((d.price + raw).toFixed(2)))
+            : Math.max(0, Number((d.price * (1 + raw / 100)).toFixed(2)));
+        return { price: nextPrice };
+      },
+      mode === 'usd'
+        ? `Ціну змінено на ${raw > 0 ? `+${raw}` : raw}$`
+        : `Ціну змінено на ${raw > 0 ? `+${raw}` : raw}%`
+    );
+    setBulkDelta('');
+  };
+
+  const handlePricePaste = (startIdx: number, e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData('text');
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    if (lines.length <= 1) return; // normal single-cell paste
+
+    e.preventDefault();
+    let filled = 0;
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (let i = 0; i < lines.length; i++) {
+        const target = filteredProducts[startIdx + i];
+        if (!target) break;
+        const val = Number(lines[i].replace(',', '.').replace(/[^\d.-]/g, ''));
+        if (isNaN(val) || val < 0) continue;
+        const current = next[target.id] || getDraft(target);
+        next[target.id] = { ...current, price: val };
+        filled += 1;
+      }
+      return next;
+    });
+    if (filled > 0) {
+      toast.success(`Вставлено ціни для ${filled} рядків з буфера`);
+    }
+  };
+
+  const handlePriceKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextProd = filteredProducts[idx + 1];
+      if (nextProd) {
+        const el = priceInputRefs.current[nextProd.id];
+        el?.focus();
+        el?.select();
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevProd = filteredProducts[idx - 1];
+      if (prevProd) {
+        const el = priceInputRefs.current[prevProd.id];
+        el?.focus();
+        el?.select();
+      }
+    }
+  };
+
+  const handleResetChanges = () => {
+    const fresh: Record<string, BulkDraft> = {};
+    products.forEach((p) => {
+      fresh[p.id] = {
+        price: p.price ?? 0,
+        category: p.category,
+        inStock: p.inStock,
+        badge: p.badge || 'none',
+      };
+    });
+    setDrafts(fresh);
+    toast.info('Зміни скинуто');
+  };
+
+  return (
+    <div className="bg-white border border-gray-300 rounded-2xl overflow-hidden shadow-sm select-none">
+      {/* Excel Top Formula / Action Bar */}
+      <div className="bg-[#f3f4f6] border-b border-gray-300 p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-xs font-bold tabular-nums">
+              Виділено: {selectedIds.size} / {filteredProducts.length}
+            </span>
+            <button
+              type="button"
+              onClick={toggleSelectAllFiltered}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-gray-300 hover:border-black text-xs font-bold text-gray-800"
+            >
+              {allFilteredSelected ? (
+                <>
+                  <Square className="w-3.5 h-3.5" /> Зняти всі
+                </>
+              ) : (
+                <>
+                  <CheckSquare className="w-3.5 h-3.5" /> Вибрати всі ({filteredProducts.length})
+                </>
+              )}
+            </button>
+            <span className="text-[11px] text-gray-500 hidden lg:inline">
+              Підказка: клікніть рядок і потягніть вниз або <strong>Shift+клік</strong> щоб виділити діапазон; можна вставляти стовпчик цін з Excel (Ctrl+V)
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {changedCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetChanges}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 hover:border-black text-xs font-bold text-gray-700"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Скинути
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50 tabular-nums"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {saving ? 'Зберігаємо...' : `Зберегти зміни (${changedCount})`}
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-bold"
+            >
+              <X className="w-3.5 h-3.5" />
+              Закрити
+            </button>
+          </div>
+        </div>
+
+        {/* Bulk Controls Row */}
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-200/80 text-xs">
+          {/* Set exact price */}
+          <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
+            <span className="pl-1.5 text-[11px] font-bold text-gray-500">Ціна $:</span>
+            <input
+              type="number"
+              step="0.5"
+              min={0}
+              value={bulkPrice}
+              onChange={(e) => setBulkPrice(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleApplyExactPrice()}
+              placeholder="25"
+              className="w-16 px-1.5 py-0.5 text-xs font-bold outline-none tabular-nums"
+            />
+            <button
+              type="button"
+              onClick={handleApplyExactPrice}
+              className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-black text-white text-[11px] font-bold"
+            >
+              Застосувати
+            </button>
+          </div>
+
+          {/* Adjust +/- $ or % */}
+          <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
+            <span className="pl-1.5 text-[11px] font-bold text-gray-500">Змінити:</span>
+            <input
+              type="number"
+              step="0.5"
+              value={bulkDelta}
+              onChange={(e) => setBulkDelta(e.target.value)}
+              placeholder="+2 / -1"
+              className="w-16 px-1.5 py-0.5 text-xs font-bold outline-none tabular-nums"
+            />
+            <button
+              type="button"
+              onClick={() => handleApplyDeltaPrice('usd')}
+              className="px-2 py-1 rounded bg-gray-100 hover:bg-zinc-900 hover:text-white text-gray-800 text-[11px] font-bold transition-colors"
+              title="Додати або відняти долари до ціни виділених"
+            >
+              ±$
+            </button>
+            <button
+              type="button"
+              onClick={() => handleApplyDeltaPrice('pct')}
+              className="px-2 py-1 rounded bg-gray-100 hover:bg-zinc-900 hover:text-white text-gray-800 text-[11px] font-bold transition-colors"
+              title="Змінити ціну виділених на відсоток"
+            >
+              ±%
+            </button>
+          </div>
+
+          {/* Stock */}
+          <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
+            <button
+              type="button"
+              onClick={() => applyToSelected(() => ({ inStock: true }), 'Позначено «В наявності»')}
+              className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 text-[11px] font-bold transition-colors"
+            >
+              В наявності
+            </button>
+            <button
+              type="button"
+              onClick={() => applyToSelected(() => ({ inStock: false }), 'Позначено «Немає»')}
+              className="px-2 py-1 rounded bg-red-50 hover:bg-red-600 hover:text-white text-red-700 text-[11px] font-bold transition-colors"
+            >
+              Немає
+            </button>
+          </div>
+
+          {/* Category */}
+          <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
+            <select
+              value={bulkCategory}
+              onChange={(e) => {
+                const cat = e.target.value;
+                setBulkCategory('');
+                if (cat) applyToSelected(() => ({ category: cat }), `Категорія → ${cat}`);
+              }}
+              className="px-1.5 py-0.5 text-[11px] font-bold text-gray-700 outline-none bg-transparent"
+            >
+              <option value="">Категорія →</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Badge */}
+          <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
+            <select
+              value={bulkBadge}
+              onChange={(e) => {
+                const b = e.target.value as '' | ProductBadge;
+                setBulkBadge('');
+                if (b) applyToSelected(() => ({ badge: b }), 'Бейдж оновлено');
+              }}
+              className="px-1.5 py-0.5 text-[11px] font-bold text-gray-700 outline-none bg-transparent"
+            >
+              <option value="">Бейдж →</option>
+              <option value="none">Без бейджа</option>
+              <option value="new">Новинка</option>
+              <option value="hit">Хіт</option>
+              <option value="sale">Акція</option>
+              <option value="low">Закінчується</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Excel-Style Spreadsheet Grid */}
+      <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
+        <table className="w-full border-collapse text-xs">
+          <thead className="sticky top-0 z-10 bg-[#e5e7eb] text-gray-700 font-bold text-[11px]">
+            <tr>
+              <th className="border border-gray-300 w-10 py-2 text-center">
+                <input
+                  type="checkbox"
+                  checked={allFilteredSelected}
+                  onChange={toggleSelectAllFiltered}
+                  className="w-3.5 h-3.5 accent-black cursor-pointer"
+                  title="Виділити всі"
+                />
+              </th>
+              <th className="border border-gray-300 w-10 py-2 text-center text-gray-500">#</th>
+              <th className="border border-gray-300 px-3 py-2 text-left">A • Модель (name)</th>
+              <th className="border border-gray-300 px-3 py-2 text-left">B • Категорія</th>
+              <th className="border border-gray-300 px-3 py-2 text-right w-28">C • Ціна ($)</th>
+              <th className="border border-gray-300 px-3 py-2 text-center w-28">D • Наявність</th>
+              <th className="border border-gray-300 px-3 py-2 text-left w-36">E • Бейдж</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredProducts.map((p, idx) => {
+              const d = getDraft(p);
+              const isSelected = selectedIds.has(p.id);
+              const priceDirty = (p.price ?? 0) !== Number(d.price);
+              const catDirty = p.category !== d.category;
+              const stockDirty = p.inStock !== d.inStock;
+              const badgeDirty = (p.badge || 'none') !== d.badge;
+
+              return (
+                <tr
+                  key={p.id}
+                  onMouseEnter={() => handleRowMouseEnter(p.id)}
+                  className={cn(
+                    'transition-colors',
+                    isSelected ? 'bg-blue-50/90' : idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40'
+                  )}
+                >
+                  {/* Checkbox + drag handle */}
+                  <td
+                    onMouseDown={(e) => handleRowMouseDown(idx, p.id, e)}
+                    className={cn(
+                      'border border-gray-300 text-center cursor-pointer',
+                      isSelected ? 'bg-blue-100/80' : 'bg-[#f8f9fa]'
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => {}}
+                      className="w-3.5 h-3.5 accent-black pointer-events-none"
+                    />
+                  </td>
+
+                  {/* Excel Row Number (also drag-selectable!) */}
+                  <td
+                    onMouseDown={(e) => handleRowMouseDown(idx, p.id, e)}
+                    className={cn(
+                      'border border-gray-300 text-center text-[11px] font-semibold tabular-nums cursor-pointer',
+                      isSelected ? 'bg-blue-200/70 text-blue-950' : 'bg-[#f3f4f6] text-gray-500'
+                    )}
+                  >
+                    {idx + 1}
+                  </td>
+
+                  {/* Model Name */}
+                  <td
+                    onMouseDown={(e) => handleRowMouseDown(idx, p.id, e)}
+                    className="border border-gray-300 px-3 py-1.5 font-bold text-gray-900 whitespace-nowrap cursor-pointer"
+                  >
+                    {p.name}
+                  </td>
+
+                  {/* Category cell */}
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      catDirty && 'bg-amber-50'
+                    )}
+                  >
+                    <select
+                      value={d.category}
+                      onChange={(e) => updateRow(p.id, p, { category: e.target.value })}
+                      className="w-full h-8 px-2.5 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-medium text-gray-800"
+                    >
+                      {CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+
+                  {/* Price cell */}
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      priceDirty && 'bg-amber-50'
+                    )}
+                  >
+                    <input
+                      ref={(el) => {
+                        priceInputRefs.current[p.id] = el;
+                      }}
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={d.price}
+                      onChange={(e) => updateRow(p.id, p, { price: Number(e.target.value) })}
+                      onPaste={(e) => handlePricePaste(idx, e)}
+                      onKeyDown={(e) => handlePriceKeyDown(idx, e)}
+                      className="w-full h-8 px-2.5 text-right bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-bold text-gray-900 tabular-nums"
+                    />
+                  </td>
+
+                  {/* In Stock cell */}
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0 text-center',
+                      stockDirty && 'bg-amber-50'
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => updateRow(p.id, p, { inStock: !d.inStock })}
+                      className={cn(
+                        'w-full h-8 font-bold text-[11px] transition-colors',
+                        d.inStock
+                          ? 'text-emerald-700 hover:bg-emerald-50'
+                          : 'text-red-600 hover:bg-red-50'
+                      )}
+                    >
+                      {d.inStock ? '1 • Є' : '0 • Немає'}
+                    </button>
+                  </td>
+
+                  {/* Badge cell */}
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0',
+                      badgeDirty && 'bg-amber-50'
+                    )}
+                  >
+                    <select
+                      value={d.badge}
+                      onChange={(e) =>
+                        updateRow(p.id, p, { badge: e.target.value as ProductBadge })
+                      }
+                      className="w-full h-8 px-2.5 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-medium text-gray-700"
+                    >
+                      <option value="none">none</option>
+                      <option value="new">Новинка</option>
+                      <option value="hit">Хіт</option>
+                      <option value="sale">Акція</option>
+                      <option value="low">Закінчується</option>
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
