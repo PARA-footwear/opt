@@ -22,8 +22,12 @@ export const AdminPdfExportModal: React.FC<AdminPdfExportModalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [selectedSeason, setSelectedSeason] = useState<string>('');
   const [pdfMode, setPdfMode] = useState<'lookbook' | 'photos' | 'table'>('lookbook');
+  const [lookbookPhotos, setLookbookPhotos] = useState<3 | 0>(3);
+  const [partIndex, setPartIndex] = useState<number>(0); // 0 = all, 1..N = chunk of 40 models
   const [pdfHidePrices, setPdfHidePrices] = useState<boolean>(false);
   const [pdfMarkup, setPdfMarkup] = useState<number>(0);
+
+  const CHUNK_SIZE = 40;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,22 +66,44 @@ export const AdminPdfExportModal: React.FC<AdminPdfExportModalProps> = ({
       });
   }, [products, selectedCategory, selectedSeason]);
 
+  const totalParts = Math.ceil(matchedProducts.length / CHUNK_SIZE);
+
+  // Reset part selection when filters change
+  useEffect(() => {
+    setPartIndex(matchedProducts.length > CHUNK_SIZE ? 1 : 0);
+  }, [selectedCategory, selectedSeason, matchedProducts.length]);
+
+  const exportList = useMemo(() => {
+    if (pdfMode !== 'lookbook' || partIndex === 0 || matchedProducts.length <= CHUNK_SIZE) {
+      return matchedProducts;
+    }
+    const start = (partIndex - 1) * CHUNK_SIZE;
+    return matchedProducts.slice(start, start + CHUNK_SIZE);
+  }, [matchedProducts, pdfMode, partIndex]);
+
   const handleExport = () => {
-    if (matchedProducts.length === 0) {
+    if (exportList.length === 0) {
       toast.error('Немає моделей у наявності за обраними фільтрами');
       return;
     }
 
+    const partLabel =
+      pdfMode === 'lookbook' && partIndex > 0 && totalParts > 1
+        ? `Частина ${partIndex} з ${totalParts}`
+        : undefined;
+
     const opened =
       pdfMode === 'lookbook'
         ? openLookbookPdf({
-            products: matchedProducts,
+            products: exportList,
             rate,
             showPrices: true,
             hidePrices: pdfHidePrices,
             markupPercent: pdfMarkup,
             collectionTitle: selectedCategory === 'Всі' ? undefined : selectedCategory,
             seasonLabel: selectedSeason || undefined,
+            partLabel,
+            maxExtraPhotos: lookbookPhotos,
             siteUrl: `${window.location.origin}${window.location.pathname}`,
             contacts: {
               phone: settings.managerPhone,
@@ -256,12 +282,76 @@ export const AdminPdfExportModal: React.FC<AdminPdfExportModalProps> = ({
             </div>
           </div>
 
-          {pdfMode === 'lookbook' && matchedProducts.length > 40 && (
-            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug">
-              Обрано {matchedProducts.length} моделей (≈ {Math.ceil(matchedProducts.length / 2) + 2}{' '}
-              стор.). Для легшого журналу радимо обрати конкретну категорію чи сезон.
-            </p>
+          {pdfMode === 'lookbook' && (
+            <div className="space-y-2 pt-1">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLookbookPhotos(3)}
+                  className={cn(
+                    'px-2.5 py-2 rounded-xl border text-left transition-all',
+                    lookbookPhotos === 3
+                      ? 'bg-zinc-900 border-zinc-900 text-white'
+                      : 'bg-gray-50 border-gray-200 text-gray-700 hover:border-gray-400'
+                  )}
+                >
+                  <div className="text-[11px] font-bold">4 ракурси / модель</div>
+                  <div className={cn('text-[9px]', lookbookPhotos === 3 ? 'text-gray-300' : 'text-gray-400')}>
+                    Головне + 3 дод. фото
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLookbookPhotos(0)}
+                  className={cn(
+                    'px-2.5 py-2 rounded-xl border text-left transition-all',
+                    lookbookPhotos === 0
+                      ? 'bg-zinc-900 border-zinc-900 text-white'
+                      : 'bg-gray-50 border-gray-200 text-gray-700 hover:border-gray-400'
+                  )}
+                >
+                  <div className="text-[11px] font-bold">1 фото / модель</div>
+                  <div className={cn('text-[9px]', lookbookPhotos === 0 ? 'text-gray-300' : 'text-gray-400')}>
+                    У 3× швидше та легше
+                  </div>
+                </button>
+              </div>
+
+              {matchedProducts.length > CHUNK_SIZE && (
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                    Розбиття на частини (щоб PDF зберігався за секунди)
+                  </label>
+                  <select
+                    value={partIndex}
+                    onChange={(e) => setPartIndex(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/70 text-amber-950 focus:border-black outline-none text-xs font-bold"
+                  >
+                    {Array.from({ length: totalParts }, (_, i) => {
+                      const pNum = i + 1;
+                      const from = i * CHUNK_SIZE + 1;
+                      const to = Math.min(matchedProducts.length, pNum * CHUNK_SIZE);
+                      const pages = Math.ceil((to - from + 1) / 2) + 2;
+                      return (
+                        <option key={pNum} value={pNum}>
+                          Частина {pNum} з {totalParts} (моделі {from}–{to} • {pages} стор.)
+                        </option>
+                      );
+                    })}
+                    <option value={0}>
+                      Усі {matchedProducts.length} моделей одразу (≈ {Math.ceil(matchedProducts.length / 2) + 2} стор. — довше)
+                    </option>
+                  </select>
+                </div>
+              )}
+            </div>
           )}
+        </div>
+
+        <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug">
+          <strong>Важливо:</strong> у вікні друку оберіть{' '}
+          <strong>«Зберегти як PDF» (Save as PDF)</strong> — не використовуйте{' '}
+          <em>Microsoft Print to PDF</em>, бо він не справляється з великими каталогами.
         </div>
 
         {/* Hide prices */}

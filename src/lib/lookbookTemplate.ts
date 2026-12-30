@@ -59,6 +59,8 @@ export interface LookbookPdfParams {
   markupPercent?: number;
   collectionTitle?: string;
   seasonLabel?: string;
+  partLabel?: string;
+  maxExtraPhotos?: number;
   siteUrl: string;
   contacts: {
     phone?: string;
@@ -77,6 +79,8 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
     markupPercent = 0,
     collectionTitle,
     seasonLabel,
+    partLabel,
+    maxExtraPhotos = 3,
     siteUrl,
     contacts,
   } = params;
@@ -109,9 +113,13 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
   }
 
   const coverTitle = collectionTitle || (uniqueCategories.length === 1 ? uniqueCategories[0] : 'COLLECTION');
-  const coverEyebrow = seasonLabel
-    ? `LOOKBOOK • ${seasonLabel.toUpperCase()} ${year}`
-    : `LOOKBOOK • ${year}`;
+  const coverEyebrow = [
+    'LOOKBOOK',
+    seasonLabel ? `${seasonLabel.toUpperCase()} ${year}` : String(year),
+    partLabel ? partLabel.toUpperCase() : '',
+  ]
+    .filter(Boolean)
+    .join(' • ');
 
   const calcPrice = (p: Product) => {
     const basePrice = typeof p.price === 'number' ? p.price : undefined;
@@ -141,7 +149,7 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
       (p) => `
       <div class="cover-card">
         <div class="cover-img-box">
-          <img class="lb-img" data-max="640" data-src="${escapeHtml(p.images[0])}" alt="${escapeHtml(p.name)}" />
+          <img class="lb-img" data-max="520" data-src="${escapeHtml(p.images[0])}" alt="${escapeHtml(p.name)}" />
         </div>
         <div class="cover-caption">
           <span class="cover-model">${escapeHtml(p.name)}</span>
@@ -202,7 +210,7 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
         .map((p, idxInPage) => {
           const globalIdx = pageIdx * 2 + idxInPage + 1;
           const mainImg = p.images?.[0] || '';
-          const extraImgs = (p.images || []).slice(1, 4);
+          const extraImgs = maxExtraPhotos > 0 ? (p.images || []).slice(1, 1 + maxExtraPhotos) : [];
           const { finalPrice, uah } = calcPrice(p);
 
           const sortedSizes = [...(p.sizes || [])].sort((a, b) => Number(a) - Number(b));
@@ -254,7 +262,7 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
                 <div class="lb-main-img">
                   ${
                     mainImg
-                      ? `<img class="lb-img" data-max="780" data-src="${escapeHtml(mainImg)}" alt="${escapeHtml(p.name)}" />`
+                      ? `<img class="lb-img" data-max="540" data-src="${escapeHtml(mainImg)}" alt="${escapeHtml(p.name)}" />`
                       : `<span class="no-img">Без фото</span>`
                   }
                 </div>
@@ -265,7 +273,7 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
                           .map(
                             (url, i) => `
                             <div class="lb-thumb">
-                              <img class="lb-img" data-max="340" data-src="${escapeHtml(url)}" alt="${escapeHtml(p.name)} ${i + 2}" />
+                              <img class="lb-img" data-max="240" data-src="${escapeHtml(url)}" alt="${escapeHtml(p.name)} ${i + 2}" />
                             </div>
                           `
                           )
@@ -723,7 +731,12 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
 </head>
 <body>
   <div class="toolbar">
-    <span id="pdf-status" class="status">Підготовка фото лукбуку...</span>
+    <div>
+      <div id="pdf-status" class="status">Підготовка фото лукбуку...</div>
+      <div style="font-size:11px;color:#b45309;margin-top:3px;font-weight:600;">
+        У вікні друку оберіть: <strong>Save as PDF / Зберегти як PDF</strong> (не Microsoft Print to PDF!)
+      </div>
+    </div>
     <button id="print-btn" class="btn" onclick="window.print()" disabled>
       Готуємо Lookbook PDF...
     </button>
@@ -793,7 +806,7 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
               ctx.fillStyle = '#ffffff';
               ctx.fillRect(0, 0, w, h);
               ctx.drawImage(loader, 0, 0, w, h);
-              var quality = maxDim >= 600 ? 0.82 : 0.74;
+              var quality = maxDim >= 480 ? 0.78 : 0.70;
               imgEl.src = canvas.toDataURL('image/jpeg', quality);
             } catch (e) {
               imgEl.src = src;
@@ -817,7 +830,7 @@ export function openLookbookPdf(params: LookbookPdfParams): boolean {
 
       async function runBatches() {
         updateStatus();
-        var BATCH = 6;
+        var BATCH = 10;
         for (var i = 0; i < imgs.length; i += BATCH) {
           await Promise.all(imgs.slice(i, i + BATCH).map(compressOne));
         }
