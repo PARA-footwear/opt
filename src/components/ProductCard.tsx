@@ -17,7 +17,6 @@ export const ProductCard: React.FC<{
 }> = ({ product, onOpen, onQuickEdit }) => {
   const { formatUAH } = useCurrency();
   const { canViewPrices, isAdmin, vipDiscount } = useAuth();
-  const [hovered, setHovered] = useState(false);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [busyAction, setBusyAction] = useState(false);
   const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
@@ -79,9 +78,20 @@ export const ProductCard: React.FC<{
   };
 
   const hasMultipleImages = product.images.length > 1;
-  const safeActiveIdx = activeImgIdx < product.images.length ? activeImgIdx : 0;
-  const displayIdx = hovered && safeActiveIdx === 0 && hasMultipleImages ? 1 : safeActiveIdx;
+  const displayIdx = activeImgIdx < product.images.length ? activeImgIdx : 0;
   const activeImg = product.images[displayIdx] || product.images[0];
+
+  const prevCardImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!hasMultipleImages) return;
+    setActiveImgIdx((prev) => (prev - 1 + product.images.length) % product.images.length);
+  };
+
+  const nextCardImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!hasMultipleImages) return;
+    setActiveImgIdx((prev) => (prev + 1) % product.images.length);
+  };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (!hasMultipleImages || e.touches.length !== 1) return;
@@ -137,8 +147,6 @@ export const ProductCard: React.FC<{
       animate={{ opacity: 1, y: 0 }}
       className="group cursor-pointer bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/80 hover:border-zinc-900/25 hover:shadow-xl hover:shadow-zinc-900/5 transition-all duration-200 flex flex-col h-full"
       onClick={handleCardClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
     >
       <div
         onTouchStart={handleTouchStart}
@@ -155,16 +163,36 @@ export const ProductCard: React.FC<{
           />
         )}
 
+        {/* Desktop subtle left/right edge click zones (no arrows covering the shoe) */}
+        {hasMultipleImages && (
+          <>
+            <button
+              type="button"
+              onClick={prevCardImage}
+              aria-label="Попереднє фото"
+              title="Попереднє фото"
+              className="hidden sm:block absolute inset-y-0 left-0 w-1/5 z-[5] bg-gradient-to-r from-zinc-900/12 via-zinc-900/[0.03] to-transparent opacity-0 hover:opacity-100 transition-opacity duration-200 cursor-pointer focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={nextCardImage}
+              aria-label="Наступне фото"
+              title="Наступне фото"
+              className="hidden sm:block absolute inset-y-0 right-0 w-1/5 z-[5] bg-gradient-to-l from-zinc-900/12 via-zinc-900/[0.03] to-transparent opacity-0 hover:opacity-100 transition-opacity duration-200 cursor-pointer focus:outline-none"
+            />
+          </>
+        )}
+
         {/* Top-left badge */}
         {!product.inStock ? (
-          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm bg-red-600 text-white">
+          <span className="absolute top-2.5 left-2.5 z-[6] px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm bg-red-600 text-white pointer-events-none">
             Немає в наявності
           </span>
         ) : (
           badge && (
             <span
               className={cn(
-                'absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm',
+                'absolute top-2.5 left-2.5 z-[6] px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm pointer-events-none',
                 badge.className
               )}
             >
@@ -291,18 +319,24 @@ export const ProductCard: React.FC<{
 
         {/* Photo count indicator */}
         {product.images.length > 1 && (
-          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex gap-1 bg-black/45 backdrop-blur-sm ring-1 ring-white/20 px-2 py-1 rounded-full">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-[6] flex gap-1 bg-black/45 backdrop-blur-sm ring-1 ring-white/20 px-2 py-1 rounded-full"
+          >
             {product.images.slice(0, 6).map((_, idx) => {
               const dotActive =
                 product.images.length <= 6
                   ? displayIdx === idx
                   : Math.min(5, displayIdx) === idx;
               return (
-                <span
+                <button
                   key={idx}
+                  type="button"
+                  onClick={() => setActiveImgIdx(idx)}
+                  aria-label={`Фото ${idx + 1}`}
                   className={cn(
-                    'w-1.5 h-1.5 rounded-full transition-all duration-200',
-                    dotActive ? 'bg-white w-3' : 'bg-white/60'
+                    'h-1.5 rounded-full transition-all duration-200',
+                    dotActive ? 'bg-white w-3' : 'bg-white/60 hover:bg-white/85 w-1.5'
                   )}
                 />
               );
