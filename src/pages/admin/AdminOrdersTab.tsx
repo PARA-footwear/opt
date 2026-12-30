@@ -64,7 +64,9 @@ export const AdminOrdersTab = ({ orders }: { orders: Order[] }) => {
     try {
       await updateDoc(doc(db, 'orders', order.id), {
         ttn,
-        ...(ttn && order.status === 'confirmed' ? { status: 'shipped' } : {}),
+        ...(ttn && (order.status === 'pending' || order.status === 'confirmed')
+          ? { status: 'shipped' }
+          : {}),
       });
       setTtnDrafts((prev) => {
         const next = { ...prev };

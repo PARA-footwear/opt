@@ -1678,12 +1678,17 @@ export const AdminProductsTab = () => {
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3.5">
-                          <div className="w-14 h-14 rounded-xl bg-gray-50 border border-gray-100 overflow-hidden flex items-center justify-center shrink-0">
-                            <img
-                              src={product.images[0]}
-                              className="max-w-full max-h-full object-contain p-1"
-                              referrerPolicy="no-referrer"
-                            />
+                          <div className="w-14 h-14 rounded-xl bg-white border border-gray-100 overflow-hidden flex items-center justify-center shrink-0">
+                            {product.images[0] ? (
+                              <img
+                                src={product.images[0]}
+                                alt={product.name}
+                                className="max-w-full max-h-full object-contain p-1"
+                                referrerPolicy="no-referrer"
+                              />
+                            ) : (
+                              <span className="text-[9px] font-bold text-red-400">Немає</span>
+                            )}
                           </div>
                           <div className="min-w-0">
                             <p className="font-bold text-sm text-gray-900 truncate">
@@ -1736,10 +1741,15 @@ export const AdminProductsTab = () => {
                             }}
                             title="Натисніть для швидкого редагування"
                           >
-                            <div className="text-sm font-bold text-gray-900">
+                            <div
+                              className={cn(
+                                'text-sm font-bold tabular-nums',
+                                (product.price ?? 0) <= 0 ? 'text-red-600' : 'text-gray-900'
+                              )}
+                            >
                               ${product.price ?? 0}
                             </div>
-                            <div className="text-[10px] text-gray-400 font-medium">
+                            <div className="text-[10px] text-gray-400 font-medium tabular-nums">
                               {formatUAH(product.price ?? 0)}
                             </div>
                           </div>

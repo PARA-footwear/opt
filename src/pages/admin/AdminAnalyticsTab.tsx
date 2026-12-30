@@ -265,7 +265,7 @@ export const AdminAnalyticsTab = ({
                 className="w-12 bg-white/10 border border-white/20 rounded-lg px-1.5 py-0.5 text-center text-xs font-black text-white outline-none focus:border-emerald-400 tabular-nums"
               />
               <span className="text-[11px] text-zinc-300">/ пара</span>
-              {Number(commissionDraft) !== commissionPerPair && (
+              {Number(commissionDraft.replace(',', '.')) !== commissionPerPair && (
                 <button
                   type="button"
                   disabled={savingCommission}

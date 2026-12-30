@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Upload,
@@ -54,8 +54,17 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
   const [roundHalf, setRoundHalf] = useState<boolean>(settings.roundMarkupPrice ?? true);
   const [overwriteManual, setOverwriteManual] = useState(false);
   const [showUnchanged, setShowUnchanged] = useState(false);
+  const [showUnmatched, setShowUnmatched] = useState(false);
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set());
   const [applying, setApplying] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !applying) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [applying, onClose]);
 
   const markupConfig: MarkupConfig = useMemo(
     () => ({
@@ -76,7 +85,7 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
       const parsed = parseRashodWorkbook(buf);
       if (parsed.entries.length === 0) {
         toast.error(
-          'Не знайдено моделей на листах «Лето», «Осень Весна» або «Зима». Перевірте файл.'
+          'Не знайдено моделей на аркушах «Лето», «Осень Весна» або «Зима». Перевірте файл.'
         );
         return;
       }
@@ -102,7 +111,7 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
       setExcludedIds(autoExclude);
 
       toast.success(
-        `Прочитано ${parsed.entries.length} моделей з листів: ${parsed.sheetsParsed.join(', ')}`
+        `Прочитано ${parsed.entries.length} моделей з аркушів: ${parsed.sheetsParsed.join(', ')}`
       );
     } catch (err) {
       console.error('Rashod parse error:', err);
@@ -129,8 +138,14 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
     return candidates.reduce((a, b) => (b.costPrice > a.costPrice ? b : a));
   }
 
-  const { matched, unmatchedExcelCount } = useMemo(() => {
-    if (entries.length === 0) return { matched: [] as MatchedItem[], unmatchedExcelCount: 0 };
+  const { matched, unmatchedExcelCount, unmatchedExcelNames } = useMemo(() => {
+    if (entries.length === 0) {
+      return {
+        matched: [] as MatchedItem[],
+        unmatchedExcelCount: 0,
+        unmatchedExcelNames: [] as string[],
+      };
+    }
 
     const entriesByKey = new Map<string, RashodEntry[]>();
     for (const en of entries) {
@@ -186,8 +201,15 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
       return a.product.name.localeCompare(b.product.name, undefined, { numeric: true });
     });
 
-    const unmatchedExcelCount = entriesByKey.size - matchedKeys.size;
-    return { matched: list, unmatchedExcelCount };
+    const unmatchedExcelNames: string[] = [];
+    for (const [key, list] of entriesByKey.entries()) {
+      if (!matchedKeys.has(key) && list[0]) {
+        unmatchedExcelNames.push(list[0].model);
+      }
+    }
+    unmatchedExcelNames.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const unmatchedExcelCount = unmatchedExcelNames.length;
+    return { matched: list, unmatchedExcelCount, unmatchedExcelNames };
   }, [entries, products, markupConfig, overwriteManual]);
 
   const changedItems = useMemo(() => matched.filter((m) => m.isChanged), [matched]);
@@ -195,6 +217,15 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
     () => changedItems.filter((m) => !excludedIds.has(m.product.id)),
     [changedItems, excludedIds]
   );
+  const allChangedSelected =
+    changedItems.length > 0 && selectedToApply.length === changedItems.length;
+  const toggleAllChanged = () => {
+    if (allChangedSelected) {
+      setExcludedIds(new Set(changedItems.map((m) => m.product.id)));
+    } else {
+      setExcludedIds(new Set());
+    }
+  };
   const warningCount = useMemo(
     () => changedItems.filter((m) => m.hasZeroLeatherWarning).length,
     [changedItems]
@@ -272,7 +303,7 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
       onClick={() => !applying && onClose()}
     >
       <div
@@ -287,7 +318,7 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
               Оновити ціни з файлу «Расход»
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Читає листи <strong>Лето</strong>, <strong>Осень Весна</strong> та{' '}
+              Читає аркуші <strong>Лето</strong>, <strong>Осень Весна</strong> та{' '}
               <strong>Зима</strong>. Фото, категорії, колодки та розміри не змінюються.
             </p>
           </div>
@@ -321,7 +352,7 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
               {fileName && (
                 <div className="text-xs text-gray-600 flex flex-wrap items-center gap-2">
                   <span className="font-bold text-gray-900">{fileName}</span>
-                  <span>• Листи: {sheetsParsed.join(', ')}</span>
+                  <span>• Аркуші: {sheetsParsed.join(', ')}</span>
                   {rateUsd && <span>• Курс в Excel: {rateUsd} ₴</span>}
                 </div>
               )}
@@ -388,13 +419,18 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
                 {warningCount > 0 && (
                   <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-bold tabular-nums inline-flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Шкіра = 0 в Excel: {warningCount} (зняті за замовч.)
+                    Шкіра = 0 в Excel: {warningCount} (зняті автоматично)
                   </span>
                 )}
                 {unmatchedExcelCount > 0 && (
-                  <span className="px-3 py-1 rounded-full bg-gray-50 text-gray-500 font-semibold tabular-nums">
-                    Немає на сайті: {unmatchedExcelCount}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowUnmatched((v) => !v)}
+                    className="px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold tabular-nums transition-colors"
+                    title="Натисніть, щоб переглянути моделі з Excel, яких немає на сайті"
+                  >
+                    Немає на сайті: {unmatchedExcelCount} {showUnmatched ? '▲' : '▼'}
+                  </button>
                 )}
               </div>
 
@@ -410,6 +446,24 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
             </div>
           )}
 
+          {showUnmatched && unmatchedExcelNames.length > 0 && (
+            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs space-y-1.5">
+              <div className="font-bold text-gray-700">
+                Моделі з Excel, які не знайдено на сайті ({unmatchedExcelNames.length}):
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                {unmatchedExcelNames.map((name) => (
+                  <span
+                    key={name}
+                    className="px-2 py-0.5 rounded-md bg-white border border-gray-200 text-gray-700 font-mono text-[11px]"
+                  >
+                    {name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Diff Table */}
           {entries.length > 0 && (
             <div className="border border-gray-200 rounded-2xl overflow-hidden">
@@ -417,9 +471,18 @@ export const CostSyncModal: React.FC<CostSyncModalProps> = ({ products, onClose 
                 <table className="w-full text-xs border-collapse">
                   <thead className="bg-gray-100 text-gray-600 font-bold sticky top-0 z-10">
                     <tr>
-                      <th className="py-2 px-3 w-9 text-center">✓</th>
+                      <th className="py-2 px-3 w-9 text-center">
+                        <input
+                          type="checkbox"
+                          checked={allChangedSelected}
+                          onChange={toggleAllChanged}
+                          disabled={changedItems.length === 0}
+                          className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer"
+                          title={allChangedSelected ? 'Зняти всі' : 'Вибрати всі змінені'}
+                        />
+                      </th>
                       <th className="py-2 px-3 text-left">Модель</th>
-                      <th className="py-2 px-3 text-left">Лист / Сезон</th>
+                      <th className="py-2 px-3 text-left">Аркуш / Сезон</th>
                       <th className="py-2 px-3 text-right">Собівартість ($)</th>
                       <th className="py-2 px-3 text-right">Опт ($)</th>
                       <th className="py-2 px-3 text-left">Підстава</th>

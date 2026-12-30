@@ -150,14 +150,23 @@ export const HitsOrderModal: React.FC<HitsOrderModalProps> = ({ products, onClos
       })
   );
   const [saving, setSaving] = useState(false);
+  const [hasOrderChanged, setHasOrderChanged] = useState(false);
+
+  const requestClose = () => {
+    if (saving) return;
+    if (hasOrderChanged && !window.confirm('Закрити без збереження нового порядку хітів?')) {
+      return;
+    }
+    onClose();
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') requestClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [hasOrderChanged, saving, onClose]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -167,6 +176,7 @@ export const HitsOrderModal: React.FC<HitsOrderModalProps> = ({ products, onClos
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
+    setHasOrderChanged(true);
     setOrderedHits((items) => {
       const oldIndex = items.findIndex((i) => i.id === active.id);
       const newIndex = items.findIndex((i) => i.id === over.id);
@@ -176,6 +186,7 @@ export const HitsOrderModal: React.FC<HitsOrderModalProps> = ({ products, onClos
   };
 
   const handleMove = (from: number, to: number) => {
+    setHasOrderChanged(true);
     setOrderedHits((items) => {
       if (to < 0 || to >= items.length) return items;
       return arrayMove(items, from, to);
@@ -206,8 +217,8 @@ export const HitsOrderModal: React.FC<HitsOrderModalProps> = ({ products, onClos
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={requestClose}
     >
       <div
         className="bg-white rounded-3xl w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border border-gray-200"

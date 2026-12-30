@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { db, doc, onSnapshot } from '../firebase';
 import { useAuth } from './AuthContext';
 import {
@@ -144,28 +144,32 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
       ? settings.manualRate
       : nbuRate;
 
-  const formatUAH = (usd: number) => {
-    return Math.round(usd * rate).toLocaleString('uk-UA') + ' грн';
-  };
+  const formatUAH = useCallback(
+    (usd: number) => Math.round(usd * rate).toLocaleString('uk-UA') + ' грн',
+    [rate]
+  );
 
-  const getTelegramUrl = (prefillText?: string): string | null => {
-    const raw = (settings.managerTelegram || '').trim();
-    if (!raw) return null;
-    let base: string;
-    if (raw.startsWith('http://') || raw.startsWith('https://')) {
-      base = raw;
-    } else {
-      const username = raw.replace(/^@/, '');
-      base = `https://t.me/${username}`;
-    }
-    if (prefillText) {
-      const sep = base.includes('?') ? '&' : '?';
-      return `${base}${sep}text=${encodeURIComponent(prefillText)}`;
-    }
-    return base;
-  };
+  const getTelegramUrl = useCallback(
+    (prefillText?: string): string | null => {
+      const raw = (settings.managerTelegram || '').trim();
+      if (!raw) return null;
+      let base: string;
+      if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        base = raw;
+      } else {
+        const username = raw.replace(/^@/, '');
+        base = `https://t.me/${username}`;
+      }
+      if (prefillText) {
+        const sep = base.includes('?') ? '&' : '?';
+        return `${base}${sep}text=${encodeURIComponent(prefillText)}`;
+      }
+      return base;
+    },
+    [settings.managerTelegram]
+  );
 
-  const getViberUrl = (): string | null => {
+  const getViberUrl = useCallback((): string | null => {
     const raw = (settings.managerViber || '').trim();
     if (!raw) return null;
     if (raw.startsWith('viber://') || raw.startsWith('http://') || raw.startsWith('https://')) {
@@ -175,51 +179,86 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
     if (!digits) return null;
     const normalized = digits.length === 10 && digits.startsWith('0') ? `38${digits}` : digits;
     return `viber://chat?number=%2B${normalized}`;
-  };
+  }, [settings.managerViber]);
 
-  const categories =
-    Array.isArray(settings.customCategories) && settings.customCategories.length > 0
-      ? settings.customCategories
-      : CATEGORIES;
-  const seasons =
-    Array.isArray(settings.customSeasons) && settings.customSeasons.length > 0
-      ? settings.customSeasons
-      : SEASONS;
-  const materials =
-    Array.isArray(settings.customMaterials) && settings.customMaterials.length > 0
-      ? settings.customMaterials
-      : MATERIALS;
-  const colors =
-    Array.isArray(settings.customColors) && settings.customColors.length > 0
-      ? settings.customColors
-      : COLORS;
-  const linings =
-    Array.isArray(settings.customLinings) && settings.customLinings.length > 0
-      ? settings.customLinings
-      : LININGS;
-  const shoeLasts =
-    Array.isArray(settings.customLasts) && settings.customLasts.length > 0
-      ? settings.customLasts
-      : SHOE_LAST_PRESETS;
+  const categories = useMemo(
+    () =>
+      Array.isArray(settings.customCategories) && settings.customCategories.length > 0
+        ? settings.customCategories
+        : CATEGORIES,
+    [settings.customCategories]
+  );
+  const seasons = useMemo(
+    () =>
+      Array.isArray(settings.customSeasons) && settings.customSeasons.length > 0
+        ? settings.customSeasons
+        : SEASONS,
+    [settings.customSeasons]
+  );
+  const materials = useMemo(
+    () =>
+      Array.isArray(settings.customMaterials) && settings.customMaterials.length > 0
+        ? settings.customMaterials
+        : MATERIALS,
+    [settings.customMaterials]
+  );
+  const colors = useMemo(
+    () =>
+      Array.isArray(settings.customColors) && settings.customColors.length > 0
+        ? settings.customColors
+        : COLORS,
+    [settings.customColors]
+  );
+  const linings = useMemo(
+    () =>
+      Array.isArray(settings.customLinings) && settings.customLinings.length > 0
+        ? settings.customLinings
+        : LININGS,
+    [settings.customLinings]
+  );
+  const shoeLasts = useMemo(
+    () =>
+      Array.isArray(settings.customLasts) && settings.customLasts.length > 0
+        ? settings.customLasts
+        : SHOE_LAST_PRESETS,
+    [settings.customLasts]
+  );
+
+  const contextValue = useMemo(
+    () => ({
+      settings,
+      rate,
+      nbuRate,
+      loading,
+      categories,
+      seasons,
+      materials,
+      colors,
+      linings,
+      shoeLasts,
+      formatUAH,
+      getTelegramUrl,
+      getViberUrl,
+    }),
+    [
+      settings,
+      rate,
+      nbuRate,
+      loading,
+      categories,
+      seasons,
+      materials,
+      colors,
+      linings,
+      shoeLasts,
+      formatUAH,
+      getTelegramUrl,
+      getViberUrl,
+    ]
+  );
 
   return (
-    <SettingsContext.Provider
-      value={{
-        settings,
-        rate,
-        nbuRate,
-        loading,
-        categories,
-        seasons,
-        materials,
-        colors,
-        linings,
-        shoeLasts,
-        formatUAH,
-        getTelegramUrl,
-        getViberUrl,
-      }}
-    >
+    <SettingsContext.Provider value={contextValue}>
       {children}
     </SettingsContext.Provider>
   );

@@ -1114,19 +1114,34 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
           </button>
         </div>
         )}
+
+        {selectedIds.size > 1 && (
+          <div className="mt-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Виділено <strong className="tabular-nums">{selectedIds.size}</strong> рядків — редагування комірки в одному з них автоматично застосується до всіх виділених.
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="px-2 py-0.5 rounded-lg bg-white border border-blue-200 hover:border-blue-400 text-[11px] font-bold text-blue-800"
+            >
+              Зняти виділення
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Excel-Style Spreadsheet Grid */}
       <div
-        className="overflow-x-auto max-h-[78vh] overflow-y-auto"
+        className="overflow-x-auto max-h-[calc(100vh-235px)] min-h-[360px] overflow-y-auto"
         onScroll={() => {
           if (hoverPreview) setHoverPreview(null);
         }}
       >
         <table className="w-full border-collapse text-xs">
-          <thead className="sticky top-0 z-10 bg-[#e5e7eb] text-gray-700 font-bold text-[11px] whitespace-nowrap">
+          <thead className="sticky top-0 z-20 bg-[#e5e7eb] text-gray-700 font-bold text-[11px] whitespace-nowrap">
             <tr>
-              <th className="border border-gray-300 w-9 py-2 text-center">
+              <th className="border border-gray-300 w-9 min-w-[36px] py-2 text-center sticky left-0 z-30 bg-[#e5e7eb]">
                 <input
                   type="checkbox"
                   checked={allFilteredSelected}
@@ -1135,10 +1150,10 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   title="Виділити всі"
                 />
               </th>
-              <th className="border border-gray-300 w-9 py-2 text-center text-gray-500">#</th>
+              <th className="border border-gray-300 w-9 min-w-[36px] py-2 text-center text-gray-500 sticky left-[36px] z-30 bg-[#e5e7eb]">#</th>
               <th
                 onClick={() => toggleSort('name')}
-                className="border border-gray-300 px-2 py-2 text-left min-w-[160px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[165px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors sticky left-[72px] z-30 bg-[#e5e7eb] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.12)]"
                 title="Сортувати за назвою"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1286,8 +1301,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   <td
                     onMouseDown={(e) => handleRowMouseDown(idx, p.id, e)}
                     className={cn(
-                      'border border-gray-300 text-center cursor-pointer',
-                      isSelected ? 'bg-blue-100/80' : 'bg-[#f8f9fa]'
+                      'border border-gray-300 text-center cursor-pointer sticky left-0 z-10',
+                      isSelected ? 'bg-blue-100' : 'bg-[#f8f9fa]'
                     )}
                   >
                     <input
@@ -1301,15 +1316,26 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   <td
                     onMouseDown={(e) => handleRowMouseDown(idx, p.id, e)}
                     className={cn(
-                      'border border-gray-300 text-center text-[11px] font-semibold tabular-nums cursor-pointer',
-                      isSelected ? 'bg-blue-200/70 text-blue-950' : 'bg-[#f3f4f6] text-gray-500'
+                      'border border-gray-300 text-center text-[11px] font-semibold tabular-nums cursor-pointer sticky left-[36px] z-10',
+                      isSelected ? 'bg-blue-200 text-blue-950' : 'bg-[#f3f4f6] text-gray-500'
                     )}
                   >
                     {idx + 1}
                   </td>
 
                   {/* Photo + Editable Model Name */}
-                  <td className={cn('border border-gray-300 p-0', nameDirty && 'bg-amber-50')}>
+                  <td
+                    className={cn(
+                      'border border-gray-300 p-0 sticky left-[72px] z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]',
+                      nameDirty
+                        ? 'bg-amber-50'
+                        : isSelected
+                          ? 'bg-blue-50'
+                          : idx % 2 === 0
+                            ? 'bg-white'
+                            : 'bg-[#f9fafb]'
+                    )}
+                  >
                     <div className="flex items-center gap-2 pl-1.5 pr-1">
                       <div
                         className={cn(
@@ -1868,7 +1894,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       {/* Hover Enlarged Photo Preview */}
       {hoverPreview && (
         <div
-          className="fixed z-50 pointer-events-none w-[280px] bg-white rounded-2xl border border-gray-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          className="fixed z-[90] pointer-events-none w-[280px] bg-white rounded-2xl border border-gray-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           style={{ left: hoverPreview.x, top: hoverPreview.y }}
         >
           <div className="w-full h-[260px] bg-white flex items-center justify-center p-2">

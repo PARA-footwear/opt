@@ -270,6 +270,59 @@ export const AdminSettingsTab = () => {
         </div>
       </div>
 
+      {/* Admin Markup Defaults */}
+      <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-4">
+        <div>
+          <h3 className="font-bold text-base text-gray-900">
+            Базові націнки до собівартості (тільки для адміністратора)
+          </h3>
+          <p className="text-xs text-gray-400 mt-0.5">
+            Використовуються під час синхронізації з «Расход.xlsx» та у масовому редагуванні. Зберігаються у закритому документі.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+              Весна / Літо / Осінь (+$)
+            </label>
+            <input
+              type="number"
+              step="0.5"
+              min={0}
+              value={form.markupRegular ?? 9}
+              onChange={(e) =>
+                updateForm({ ...form, markupRegular: Math.max(0, Number(e.target.value) || 0) })
+              }
+              className="w-32 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+              Зима (+$)
+            </label>
+            <input
+              type="number"
+              step="0.5"
+              min={0}
+              value={form.markupWinter ?? 11}
+              onChange={(e) =>
+                updateForm({ ...form, markupWinter: Math.max(0, Number(e.target.value) || 0) })
+              }
+              className="w-32 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold tabular-nums"
+            />
+          </div>
+        </div>
+        <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={form.roundMarkupPrice !== false}
+            onChange={(e) => updateForm({ ...form, roundMarkupPrice: e.target.checked })}
+            className="w-4 h-4 accent-black"
+          />
+          Округляти розраховану оптову ціну вгору до $0.50
+        </label>
+      </div>
+
       {/* Meta Pixel (FB / IG Ads) */}
       <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-3">
         <div>

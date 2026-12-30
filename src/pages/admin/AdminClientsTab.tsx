@@ -68,6 +68,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
   const [newCity, setNewCity] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [creatingClient, setCreatingClient] = useState(false);
+  const [createFormOpen, setCreateFormOpen] = useState(false);
 
   const pendingCount = useMemo(
     () => users.filter((u) => u.accessStatus === 'pending').length,
@@ -233,7 +234,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
     } catch (err: any) {
       console.error('Create client error:', err);
       if (err.code === 'auth/email-already-in-use') {
-        toast.error('Цей номер телефону вже зареєстрований');
+        toast.error('Цей номер телефону або Email вже зареєстрований');
       } else if (err.code === 'auth/operation-not-allowed') {
         toast.error('Увімкніть Email/Password у Firebase Console -> Authentication');
       } else {
@@ -245,75 +246,99 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Create Client Manually */}
+    <div className="space-y-6">
+      {/* Collapsible Create Client Manually */}
       <div className="max-w-2xl">
-        <form
-          onSubmit={handleCreateClient}
-          className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm space-y-4"
-        >
-          <div className="flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-black" />
-            <div>
-              <h3 className="font-bold text-base text-gray-900">Створити клієнта вручну</h3>
-              <p className="text-xs text-gray-400">
-                Одразу відкриває доступ до цін та копіює логін/пароль для відправки
-              </p>
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-3">
-            <input
-              required
-              type="text"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Ім'я / Магазин *"
-              className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-            />
-            <input
-              required
-              type="tel"
-              inputMode="tel"
-              maxLength={19}
-              value={newPhone}
-              onChange={(e) => setNewPhone(formatUaPhoneInput(e.target.value))}
-              placeholder="+380 (67) 123-45-67 *"
-              className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-            />
-            <input
-              type="email"
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              placeholder="Email (для скидання пароля)"
-              className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-            />
-            <input
-              type="text"
-              value={newCity}
-              onChange={(e) => setNewCity(e.target.value)}
-              placeholder="Місто (необов'язково)"
-              className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-            />
-            <input
-              required
-              minLength={6}
-              type="text"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Пароль (від 6 символів) *"
-              className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-            />
-          </div>
-
+        <div className="bg-white border border-gray-100 rounded-3xl shadow-sm overflow-hidden">
           <button
-            type="submit"
-            disabled={creatingClient}
-            className="w-full py-2.5 bg-black hover:bg-gray-800 text-white rounded-xl text-sm font-bold transition-colors disabled:opacity-50"
+            type="button"
+            onClick={() => setCreateFormOpen((v) => !v)}
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 hover:bg-gray-50/70 transition-colors text-left"
           >
-            {creatingClient ? 'Створюємо...' : 'Створити та скопіювати доступ'}
+            <div className="flex items-center gap-2.5">
+              <UserPlus className="w-5 h-5 text-black shrink-0" />
+              <div>
+                <h3 className="font-bold text-sm sm:text-base text-gray-900">
+                  Створити клієнта вручну
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Одразу відкриває доступ до цін та копіює логін/пароль для відправки
+                </p>
+              </div>
+            </div>
+            <span className="px-3 py-1.5 rounded-xl bg-zinc-950 text-white text-xs font-bold shrink-0">
+              {createFormOpen ? 'Сховати' : '+ Створити'}
+            </span>
           </button>
-        </form>
+
+          {createFormOpen && (
+            <form
+              onSubmit={handleCreateClient}
+              className="px-5 pb-5 pt-2 border-t border-gray-100 space-y-4"
+            >
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  required
+                  type="text"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Ім'я / Магазин *"
+                  className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                />
+                <input
+                  required
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={19}
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(formatUaPhoneInput(e.target.value))}
+                  placeholder="+380 (67) 123-45-67 *"
+                  className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                />
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="Email (для скидання пароля)"
+                  className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                />
+                <input
+                  type="text"
+                  value={newCity}
+                  onChange={(e) => setNewCity(e.target.value)}
+                  placeholder="Місто (необов'язково)"
+                  className="px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                />
+                <div className="sm:col-span-2 flex gap-2">
+                  <input
+                    required
+                    minLength={6}
+                    type="text"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Пароль (від 6 символів) *"
+                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setNewPassword(generateReadablePassword())}
+                    className="px-3.5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold whitespace-nowrap transition-colors"
+                  >
+                    Згенерувати
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={creatingClient}
+                className="w-full py-2.5 bg-black hover:bg-gray-800 text-white rounded-xl text-sm font-bold transition-colors disabled:opacity-50"
+              >
+                {creatingClient ? 'Створюємо...' : 'Створити та скопіювати доступ'}
+              </button>
+            </form>
+          )}
+        </div>
       </div>
 
       {/* Clients & Access Requests */}
@@ -628,7 +653,7 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
       {/* Generate / Set New Password Modal */}
       {passwordModalUser && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => !settingPassword && setPasswordModalUser(null)}
         >
           <div

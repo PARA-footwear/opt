@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import type { CartItem } from './types';
@@ -7,9 +7,18 @@ import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { AccessModal } from './components/AccessModal';
 import { Catalog } from './pages/Catalog';
-import { Cart } from './pages/Cart';
-import { ClientOrders } from './pages/ClientOrders';
-import { Admin } from './pages/Admin';
+
+const Cart = lazy(() => import('./pages/Cart').then((m) => ({ default: m.Cart })));
+const ClientOrders = lazy(() =>
+  import('./pages/ClientOrders').then((m) => ({ default: m.ClientOrders }))
+);
+const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
+
+const PageFallback = () => (
+  <div className="flex items-center justify-center min-h-[60vh]">
+    <div className="w-8 h-8 border-4 border-zinc-900 border-t-transparent rounded-full animate-spin" />
+  </div>
+);
 
 function isValidCartItem(value: unknown): value is CartItem {
   if (!value || typeof value !== 'object') return false;
@@ -114,25 +123,27 @@ export default function App() {
           <div className="min-h-screen bg-[#fafafa] font-sans text-gray-900">
             <Navbar cartCount={cart.reduce((acc, item) => acc + item.quantity, 0)} />
             <main>
-              <Routes>
-                <Route path="/" element={<Catalog onAddToCart={addToCart} cartItems={cart} />} />
-                <Route
-                  path="/cart"
-                  element={
-                    <Cart
-                      items={cart}
-                      onRemove={removeFromCart}
-                      onClear={clearCart}
-                      onUpdateQuantity={updateQuantity}
-                      onSetQuantity={setItemQuantity}
-                      onSyncItems={syncCartItems}
-                    />
-                  }
-                />
-                <Route path="/orders" element={<ClientOrders onRepeatOrder={repeatOrder} />} />
-                <Route path="/admin" element={<Admin />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+              <Suspense fallback={<PageFallback />}>
+                <Routes>
+                  <Route path="/" element={<Catalog onAddToCart={addToCart} cartItems={cart} />} />
+                  <Route
+                    path="/cart"
+                    element={
+                      <Cart
+                        items={cart}
+                        onRemove={removeFromCart}
+                        onClear={clearCart}
+                        onUpdateQuantity={updateQuantity}
+                        onSetQuantity={setItemQuantity}
+                        onSyncItems={syncCartItems}
+                      />
+                    }
+                  />
+                  <Route path="/orders" element={<ClientOrders onRepeatOrder={repeatOrder} />} />
+                  <Route path="/admin" element={<Admin />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
             </main>
             <AccessModal />
             <Toaster position="bottom-right" />
