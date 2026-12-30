@@ -38,13 +38,13 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="w-full aspect-square overflow-hidden bg-[#f4f4f5] relative">
+      <div className="w-full aspect-square overflow-hidden bg-white relative flex items-center justify-center">
         {activeImg && (
           <img
             src={activeImg}
             alt={product.name}
             loading="lazy"
-            className="block w-full h-full object-cover object-center rounded-none border-0 group-hover:scale-105 transition-transform duration-500"
+            className="block w-full h-full object-contain object-center rounded-none border-0 group-hover:scale-105 transition-transform duration-500"
             referrerPolicy="no-referrer"
           />
         )}
