@@ -1120,7 +1120,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               <th className="border border-gray-300 w-9 py-2 text-center text-gray-500">#</th>
               <th
                 onClick={() => toggleSort('name')}
-                className="border border-gray-300 px-2.5 py-2 text-left min-w-[175px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[160px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за назвою"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1129,7 +1129,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('category')}
-                className="border border-gray-300 px-2.5 py-2 text-left min-w-[115px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[100px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за категорією"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1138,7 +1138,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('costPrice')}
-                className="border border-gray-300 px-2 py-2 text-right w-24 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-right w-20 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за собівартістю"
               >
                 <span className="inline-flex items-center justify-end gap-1 w-full">
@@ -1147,17 +1147,17 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('price')}
-                className="border border-gray-300 px-2 py-2 text-right w-24 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-right w-20 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за оптовою ціною"
               >
                 <span className="inline-flex items-center justify-end gap-1 w-full">
                   D • Опт ($) {renderSortIcon('price')}
                 </span>
               </th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[140px]">E • Розрахунок</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[125px]">E • Розрахунок</th>
               <th
                 onClick={() => toggleSort('inStock')}
-                className="border border-gray-300 px-2 py-2 text-center w-20 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-1.5 py-2 text-center w-16 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за наявністю"
               >
                 <span className="inline-flex items-center justify-center gap-1 w-full">
@@ -1166,7 +1166,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('lastName')}
-                className="border border-gray-300 px-2 py-2 text-left min-w-[105px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[95px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за колодкою"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1184,7 +1184,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('season')}
-                className="border border-gray-300 px-2 py-2 text-left min-w-[110px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[100px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за сезоном"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1193,7 +1193,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('material')}
-                className="border border-gray-300 px-2 py-2 text-left min-w-[130px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[115px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за матеріалом"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1202,7 +1202,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('color')}
-                className="border border-gray-300 px-2 py-2 text-left min-w-[105px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[92px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за кольором"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1211,7 +1211,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('lining')}
-                className="border border-gray-300 px-2 py-2 text-left min-w-[120px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[100px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за підкладкою"
               >
                 <span className="inline-flex items-center gap-1">
@@ -1220,7 +1220,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('badge')}
-                className="border border-gray-300 px-2 py-2 text-left w-28 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                className="border border-gray-300 px-2 py-2 text-left min-w-[100px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
                 title="Сортувати за бейджем"
               >
                 <span className="inline-flex items-center gap-1">

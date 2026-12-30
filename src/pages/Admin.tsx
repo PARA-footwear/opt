@@ -158,7 +158,7 @@ export const Admin = () => {
   const pendingClientsCount = users.filter((u) => u.accessStatus === 'pending').length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6">
+    <div className="max-w-[1720px] mx-auto px-4 sm:px-6 py-5">
       <header className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex items-baseline gap-3">
           <h1 className="text-xl font-bold text-gray-900">Адмін-панель</h1>
