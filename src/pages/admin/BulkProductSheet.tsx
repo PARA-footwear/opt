@@ -703,14 +703,27 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     {idx + 1}
                   </td>
 
-                  {/* Editable Model Name */}
+                  {/* Photo + Editable Model Name */}
                   <td className={cn('border border-gray-300 p-0', nameDirty && 'bg-amber-50')}>
-                    <input
-                      type="text"
-                      value={d.name}
-                      onChange={(e) => updateRow(p.id, p, { name: e.target.value })}
-                      className="w-full h-8 px-2.5 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-bold text-gray-900"
-                    />
+                    <div className="flex items-center gap-2 pl-1.5">
+                      <div className="w-9 h-9 my-0.5 rounded-md bg-gray-100 border border-gray-200 overflow-hidden shrink-0">
+                        {p.images[0] && (
+                          <img
+                            src={p.images[0]}
+                            alt={p.name}
+                            loading="lazy"
+                            className="block w-full h-full object-cover object-center"
+                            referrerPolicy="no-referrer"
+                          />
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={d.name}
+                        onChange={(e) => updateRow(p.id, p, { name: e.target.value })}
+                        className="w-full h-9 px-1.5 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-bold text-gray-900"
+                      />
+                    </div>
                   </td>
 
                   {/* Category */}
