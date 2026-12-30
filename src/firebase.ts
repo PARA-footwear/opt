@@ -1,6 +1,10 @@
 import { initializeApp, getApps } from 'firebase/app';
 import {
   getAuth,
+  initializeAuth,
+  browserLocalPersistence,
+  indexedDBLocalPersistence,
+  browserPopupRedirectResolver,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
@@ -39,7 +43,10 @@ import firebaseConfig from '../firebase-applet-config.json';
 // Initialize primary Firebase SDK
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+export const auth = initializeAuth(app, {
+  persistence: [browserLocalPersistence, indexedDBLocalPersistence],
+  popupRedirectResolver: browserPopupRedirectResolver,
+});
 auth.languageCode = 'uk';
 export const storage = getStorage(app);
 export const functions = getFunctions(app, 'europe-central2');

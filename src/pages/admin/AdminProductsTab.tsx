@@ -140,6 +140,32 @@ const initialFormState: Partial<Product> = {
   lining: '',
 };
 
+const BULK_DRAFTS_STORAGE_KEY = 'braxton_bulk_drafts_v1';
+
+function isDraftChanged(p: Product, d: BulkDraft): boolean {
+  const sizesChanged =
+    (p.sizes || []).length !== (d.sizes || []).length ||
+    [...(p.sizes || [])].sort().join(',') !== [...(d.sizes || [])].sort().join(',');
+  const chartChanged =
+    JSON.stringify(p.sizeChart || {}) !== JSON.stringify(d.sizeChart || {});
+  return (
+    p.name !== (d.name || '').trim() ||
+    (p.price ?? 0) !== Number(d.price) ||
+    (p.costPrice ?? 0) !== Number(d.costPrice || 0) ||
+    Boolean(p.manualPrice) !== Boolean(d.manualPrice) ||
+    p.category !== d.category ||
+    p.inStock !== d.inStock ||
+    (p.badge || 'none') !== d.badge ||
+    sizesChanged ||
+    chartChanged ||
+    (p.lastName || '') !== (d.lastName || '') ||
+    (p.season || '') !== (d.season || '') ||
+    (p.material || '') !== (d.material || '') ||
+    (p.color || '') !== (d.color || '') ||
+    (p.lining || '') !== (d.lining || '')
+  );
+}
+
 export const AdminProductsTab = () => {
   const { formatUAH, categories, seasons, materials, colors, linings, shoeLasts } = useSettings();
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
@@ -159,6 +185,7 @@ export const AdminProductsTab = () => {
   const [costSyncOpen, setCostSyncOpen] = useState(false);
   const [bulkDrafts, setBulkDrafts] = useState<Record<string, BulkDraft>>({});
   const [savingBulk, setSavingBulk] = useState(false);
+  const [restoredDraftsChecked, setRestoredDraftsChecked] = useState(false);
   const [newProduct, setNewProduct] = useState<Partial<Product>>(initialFormState);
   const [uploadSessionId, setUploadSessionId] = useState(() =>
     Math.random().toString(36).substring(7)
@@ -540,6 +567,115 @@ export const AdminProductsTab = () => {
     setBulkMode(true);
   };
 
+  // Auto-restore unsaved bulk edits from localStorage after reload/re-login
+  useEffect(() => {
+    if (restoredDraftsChecked || products.length === 0) return;
+    setRestoredDraftsChecked(true);
+    try {
+      const raw = localStorage.getItem(BULK_DRAFTS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        savedAt?: number;
+        drafts?: Record<string, BulkDraft>;
+      };
+      if (
+        !parsed?.drafts ||
+        (parsed.savedAt && Date.now() - parsed.savedAt > 24 * 60 * 60 * 1000)
+      ) {
+        localStorage.removeItem(BULK_DRAFTS_STORAGE_KEY);
+        return;
+      }
+      const restoredCount = Object.keys(parsed.drafts).filter((id) =>
+        products.some((p) => p.id === id)
+      ).length;
+      if (restoredCount === 0) {
+        localStorage.removeItem(BULK_DRAFTS_STORAGE_KEY);
+        return;
+      }
+      const merged: Record<string, BulkDraft> = {};
+      products.forEach((p) => {
+        merged[p.id] = parsed.drafts![p.id] || {
+          name: p.name,
+          price: p.price ?? 0,
+          costPrice: p.costPrice ?? 0,
+          manualPrice: Boolean(p.manualPrice),
+          category: p.category,
+          inStock: p.inStock,
+          badge: p.badge || 'none',
+          sizes: p.sizes || [],
+          sizeChart: p.sizeChart ? { ...p.sizeChart } : {},
+          lastName: p.lastName || '',
+          season: p.season || '',
+          material: p.material || '',
+          color: p.color || '',
+          lining: p.lining || '',
+        };
+      });
+      setBulkDrafts(merged);
+      setBulkMode(true);
+      toast.info(`Відновлено ${restoredCount} незбережених змін у таблиці!`, {
+        duration: 6000,
+      });
+    } catch {
+      localStorage.removeItem(BULK_DRAFTS_STORAGE_KEY);
+    }
+  }, [products, restoredDraftsChecked]);
+
+  // Continuously persist modified bulk drafts to localStorage so edits are never lost
+  useEffect(() => {
+    if (!bulkMode || products.length === 0) return;
+    try {
+      const changedOnly: Record<string, BulkDraft> = {};
+      for (const p of products) {
+        const d = bulkDrafts[p.id];
+        if (d && isDraftChanged(p, d)) {
+          changedOnly[p.id] = d;
+        }
+      }
+      if (Object.keys(changedOnly).length > 0) {
+        localStorage.setItem(
+          BULK_DRAFTS_STORAGE_KEY,
+          JSON.stringify({ savedAt: Date.now(), drafts: changedOnly })
+        );
+      } else {
+        localStorage.removeItem(BULK_DRAFTS_STORAGE_KEY);
+      }
+    } catch {
+      // ignore quota errors
+    }
+  }, [bulkMode, bulkDrafts, products]);
+
+  // Warn before closing/reloading tab if there are unsaved bulk edits
+  useEffect(() => {
+    if (!bulkMode) return;
+    const hasUnsaved = products.some((p) => {
+      const d = bulkDrafts[p.id];
+      return Boolean(d && isDraftChanged(p, d));
+    });
+    if (!hasUnsaved) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [bulkMode, bulkDrafts, products]);
+
+  const handleCancelBulk = () => {
+    const unsavedCount = products.filter((p) => {
+      const d = bulkDrafts[p.id];
+      return Boolean(d && isDraftChanged(p, d));
+    }).length;
+    if (
+      unsavedCount > 0 &&
+      !window.confirm(`У вас є ${unsavedCount} незбережених змін. Закрити без збереження?`)
+    ) {
+      return;
+    }
+    localStorage.removeItem(BULK_DRAFTS_STORAGE_KEY);
+    setBulkMode(false);
+  };
+
   const handleSaveBulk = async () => {
     setSavingBulk(true);
     try {
@@ -627,6 +763,7 @@ export const AdminProductsTab = () => {
         if (opsInBatch > 0) await batch.commit();
         toast.success('Масові зміни збережено!');
       }
+      localStorage.removeItem(BULK_DRAFTS_STORAGE_KEY);
       setBulkMode(false);
     } catch (err) {
       console.error('Bulk save error:', err);
@@ -1382,7 +1519,7 @@ export const AdminProductsTab = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setBulkMode(false)}
+                      onClick={handleCancelBulk}
                       className="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold"
                     >
                       Скасувати
@@ -1417,7 +1554,7 @@ export const AdminProductsTab = () => {
               setDrafts={setBulkDrafts}
               saving={savingBulk}
               onSave={handleSaveBulk}
-              onCancel={() => setBulkMode(false)}
+              onCancel={handleCancelBulk}
               onBulkDelete={handleBulkDelete}
             />
           ) : (
