@@ -672,14 +672,14 @@ export const Catalog = ({
         )}
 
         {/* Categories */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {['Всі', ...categories].map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setActiveCategory(cat)}
               className={cn(
-                'inline-flex items-center justify-center h-9 px-4 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap border transition-colors duration-150 shrink-0',
+                'inline-flex items-center justify-center h-8 sm:h-9 px-3 sm:px-4 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap border transition-colors duration-150',
                 activeCategory === cat
                   ? 'bg-zinc-950 text-white border-zinc-950 shadow-sm'
                   : 'bg-white text-zinc-700 border-gray-200 hover:border-zinc-400 hover:text-zinc-950'
