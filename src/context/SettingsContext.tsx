@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { db, doc, onSnapshot } from '../firebase';
+import { useAuth } from './AuthContext';
 import {
   CATEGORIES,
   SEASONS,
@@ -51,9 +52,20 @@ export const useCurrency = () => {
 };
 
 export const SettingsProvider = ({ children }: { children: React.ReactNode }) => {
-  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
+  const { isAdmin } = useAuth();
+  const [storeSettings, setStoreSettings] = useState<Partial<StoreSettings>>({});
+  const [adminSettings, setAdminSettings] = useState<Partial<StoreSettings>>({});
   const [nbuRate, setNbuRate] = useState<number>(41.5);
   const [loading, setLoading] = useState<boolean>(true);
+
+  const settings = useMemo<StoreSettings>(
+    () => ({
+      ...DEFAULT_STORE_SETTINGS,
+      ...storeSettings,
+      ...(isAdmin ? adminSettings : {}),
+    }),
+    [storeSettings, adminSettings, isAdmin]
+  );
 
   // Capture UTM params once on load
   useEffect(() => {
@@ -67,18 +79,15 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
     }
   }, [settings.metaPixelId]);
 
-  // Listen to store settings in Firestore
+  // Listen to public store settings in Firestore
   useEffect(() => {
     const unsubscribe = onSnapshot(
       doc(db, 'settings', 'store'),
       (snap) => {
         if (snap.exists()) {
-          setSettings({
-            ...DEFAULT_STORE_SETTINGS,
-            ...(snap.data() as Partial<StoreSettings>),
-          });
+          setStoreSettings(snap.data() as Partial<StoreSettings>);
         } else {
-          setSettings(DEFAULT_STORE_SETTINGS);
+          setStoreSettings({});
         }
         setLoading(false);
       },
@@ -89,6 +98,28 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
     );
     return unsubscribe;
   }, []);
+
+  // Listen to admin-only settings (commission, markup defaults) ONLY when signed in as admin
+  useEffect(() => {
+    if (!isAdmin) {
+      setAdminSettings({});
+      return;
+    }
+    const unsubscribe = onSnapshot(
+      doc(db, 'settings', 'admin'),
+      (snap) => {
+        if (snap.exists()) {
+          setAdminSettings(snap.data() as Partial<StoreSettings>);
+        } else {
+          setAdminSettings({});
+        }
+      },
+      (err) => {
+        console.warn('Admin settings read error:', err.message);
+      }
+    );
+    return unsubscribe;
+  }, [isAdmin]);
 
   // Fetch NBU USD exchange rate
   useEffect(() => {

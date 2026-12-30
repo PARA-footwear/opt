@@ -93,6 +93,7 @@ export const AdminDictionariesManager: React.FC = () => {
       toast.error('У списку має залишитися хоча б один елемент');
       return;
     }
+    if (!window.confirm(`Видалити «${item}» зі списку?`)) return;
     const next = currentList.filter((x) => x !== item);
     await saveList(activeDict, next, `Видалено: ${item}`);
   };
@@ -188,6 +189,7 @@ export const AdminDictionariesManager: React.FC = () => {
   };
 
   const handleDeleteLast = async (preset: ShoeLastPreset) => {
+    if (!window.confirm(`Видалити колодку «${preset.name}»?`)) return;
     const nextLasts = shoeLasts.filter((l) => l.id !== preset.id);
     try {
       await setDoc(doc(db, 'settings', 'store'), { customLasts: nextLasts }, { merge: true });

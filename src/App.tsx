@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { HashRouter as Router, Routes, Route } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import type { CartItem } from './types';
 import { SettingsProvider } from './context/SettingsContext';
@@ -11,11 +11,29 @@ import { Cart } from './pages/Cart';
 import { ClientOrders } from './pages/ClientOrders';
 import { Admin } from './pages/Admin';
 
+function isValidCartItem(value: unknown): value is CartItem {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<CartItem>;
+  return (
+    typeof item.id === 'string' &&
+    typeof item.productId === 'string' &&
+    typeof item.name === 'string' &&
+    typeof item.price === 'number' &&
+    Number.isFinite(item.price) &&
+    typeof item.quantity === 'number' &&
+    Number.isFinite(item.quantity) &&
+    item.quantity > 0
+  );
+}
+
 export default function App() {
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('cart');
-      return saved ? JSON.parse(saved) : [];
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(isValidCartItem);
     } catch (error) {
       console.error('Cart initialization error:', error);
       return [];
@@ -23,10 +41,14 @@ export default function App() {
   });
 
   useEffect(() => {
-    localStorage.setItem('cart', JSON.stringify(cart));
+    try {
+      localStorage.setItem('cart', JSON.stringify(cart));
+    } catch {
+      // ignore storage quota / private mode errors
+    }
   }, [cart]);
 
-  const addToCart = (item: CartItem) => {
+  const addToCart = useCallback((item: CartItem) => {
     setCart((prev) => {
       const existingIndex = prev.findIndex(
         (i) => i.productId === item.productId && i.type === item.type && i.size === item.size
@@ -36,19 +58,22 @@ export default function App() {
         const newCart = [...prev];
         newCart[existingIndex] = {
           ...newCart[existingIndex],
+          name: item.name,
+          image: item.image,
+          price: item.price,
           quantity: newCart[existingIndex].quantity + item.quantity,
         };
         return newCart;
       }
       return [...prev, item];
     });
-  };
+  }, []);
 
-  const removeFromCart = (id: string) => {
+  const removeFromCart = useCallback((id: string) => {
     setCart((prev) => prev.filter((item) => item.id !== id));
-  };
+  }, []);
 
-  const updateQuantity = (id: string, delta: number) => {
+  const updateQuantity = useCallback((id: string, delta: number) => {
     setCart((prev) =>
       prev.map((item) => {
         if (item.id === id) {
@@ -58,22 +83,26 @@ export default function App() {
         return item;
       })
     );
-  };
+  }, []);
 
-  const clearCart = () => setCart([]);
+  const clearCart = useCallback(() => setCart([]), []);
 
-  const repeatOrder = (items: CartItem[]) => {
+  const syncCartItems = useCallback((updater: (prev: CartItem[]) => CartItem[]) => {
+    setCart(updater);
+  }, []);
+
+  const repeatOrder = useCallback((items: CartItem[]) => {
     items.forEach((item) => {
       addToCart({
         ...item,
         id: `${item.productId}-${item.type}-${item.size || ''}-${Math.random().toString(36).slice(2, 6)}`,
       });
     });
-  };
+  }, [addToCart]);
 
   return (
-    <SettingsProvider>
-      <AuthProvider>
+    <AuthProvider>
+      <SettingsProvider>
         <Router>
           <div className="min-h-screen bg-white font-sans text-gray-900">
             <Navbar cartCount={cart.reduce((acc, item) => acc + item.quantity, 0)} />
@@ -88,18 +117,20 @@ export default function App() {
                       onRemove={removeFromCart}
                       onClear={clearCart}
                       onUpdateQuantity={updateQuantity}
+                      onSyncItems={syncCartItems}
                     />
                   }
                 />
                 <Route path="/orders" element={<ClientOrders onRepeatOrder={repeatOrder} />} />
                 <Route path="/admin" element={<Admin />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
             <AccessModal />
             <Toaster position="bottom-right" />
           </div>
         </Router>
-      </AuthProvider>
-    </SettingsProvider>
+      </SettingsProvider>
+    </AuthProvider>
   );
 }

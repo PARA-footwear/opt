@@ -111,7 +111,7 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
             <h3 className="text-sm md:text-base font-extrabold text-zinc-900 leading-snug break-words min-w-0">
               {product.name}
             </h3>
-            {canViewPrices && typeof effectivePrice === 'number' ? (
+            {canViewPrices && typeof effectivePrice === 'number' && effectivePrice > 0 ? (
               <div className="text-right shrink-0 tabular-nums">
                 <div className="flex items-baseline justify-end gap-1">
                   {hasVipDiscount && (
@@ -131,6 +131,10 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
                 <div className="text-[11px] text-zinc-500 font-semibold mt-0.5">
                   {formatUAH(effectivePrice)}
                 </div>
+              </div>
+            ) : canViewPrices ? (
+              <div className="shrink-0 inline-flex items-center px-2 py-1 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-bold whitespace-nowrap">
+                Ціна уточн.
               </div>
             ) : (
               <div className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-100 text-zinc-700 text-[10px] font-bold">

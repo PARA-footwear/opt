@@ -22,7 +22,7 @@ import { cn } from '@/src/lib/utils';
 import type { Product, CartItem } from '../types';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
-import { getEffectivePrice } from '../lib/pricing';
+import { getEffectivePrice, formatUSD } from '../lib/pricing';
 import { getRecommendedFootCm } from '../lib/lastPresets';
 
 export const ProductModal = ({
@@ -47,7 +47,9 @@ export const ProductModal = ({
   const [showSizeChart, setShowSizeChart] = useState(false);
   const tapStartPos = useRef({ x: 0, y: 0 });
 
-  const sizeChartRows = product.sizes
+  const sortedSizes = [...product.sizes].sort((a, b) => Number(a) - Number(b));
+
+  const sizeChartRows = sortedSizes
     .map((sz) => {
       const insole = product.sizeChart?.[sz];
       const foot = getRecommendedFootCm(insole);
@@ -56,8 +58,8 @@ export const ProductModal = ({
     .filter((r) => Boolean(r.insole));
 
   const effectivePrice = getEffectivePrice(product.price, vipDiscount);
-  const hasPrice = canViewPrices && typeof effectivePrice === 'number';
-  const unitPrice = effectivePrice ?? 0;
+  const hasPrice = canViewPrices && typeof effectivePrice === 'number' && effectivePrice > 0;
+  const unitPrice = hasPrice ? effectivePrice! : 0;
 
   const nextImage = () => {
     if (!product.images.length) return;
@@ -72,13 +74,16 @@ export const ProductModal = ({
   useEffect(() => {
     setActiveImage(0);
     setIsZoomed(false);
+    setShowSizeChart(false);
     setIndividualQuantities(product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {}));
   }, [product.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') nextImage();
-      if (e.key === 'ArrowLeft') prevImage();
+      const tag = document.activeElement?.tagName;
+      const isEditingInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (!isEditingInput && e.key === 'ArrowRight') nextImage();
+      if (!isEditingInput && e.key === 'ArrowLeft') prevImage();
       if (e.key === 'Escape') {
         if (isZoomed) setIsZoomed(false);
         else onClose();
@@ -112,10 +117,10 @@ export const ProductModal = ({
   };
 
   const handleAdd = () => {
-    if (!hasPrice) return;
+    if (!hasPrice || !product.inStock) return;
     const sizesToAdd = Object.entries(individualQuantities).filter(([_, qty]) => (qty as number) > 0);
     if (sizesToAdd.length === 0) {
-      toast.error('Виберіть хоча б одну пару');
+      toast.error('Оберіть хоча б одну пару');
       return;
     }
     sizesToAdd.forEach(([size, qty]) => {
@@ -161,7 +166,7 @@ export const ProductModal = ({
     (acc, qty) => acc + qty,
     0
   );
-  const totalIndividualPrice = totalPairsSelected * unitPrice;
+  const totalIndividualPrice = Math.round(totalPairsSelected * unitPrice * 100) / 100;
 
   const tgUrl = getTelegramUrl(`Добрий день! Цікавить оптова ціна на модель "${product.name}".`);
   const viberUrl = getViberUrl();
@@ -421,13 +426,17 @@ export const ProductModal = ({
               </h2>
 
               {hasPrice ? (
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-2">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-2 tabular-nums">
                   <p className="text-black font-bold text-xl md:text-2xl">
-                    ${unitPrice} <span className="text-xs text-gray-400 font-normal">/ пара</span>
+                    ${formatUSD(unitPrice)} <span className="text-xs text-gray-400 font-normal">/ пара</span>
                   </p>
                   <p className="text-gray-400 text-xs md:text-sm font-medium">
                     ({formatUAH(unitPrice)})
                   </p>
+                </div>
+              ) : canViewPrices ? (
+                <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                  <span>Ціна уточнюється</span>
                 </div>
               ) : (
                 <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold">
@@ -546,7 +555,8 @@ export const ProductModal = ({
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={handleAddAllSizes}
-                        className="bg-green-600 hover:bg-green-700 px-3 py-1.5 rounded-lg text-[10px] md:text-xs text-white uppercase font-bold tracking-wider transition-all shadow-sm active:scale-95"
+                        disabled={!product.inStock}
+                        className="bg-green-600 hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg text-[10px] md:text-xs text-white uppercase font-bold tracking-wider transition-all shadow-sm active:scale-95"
                       >
                         + Ростовка (всі)
                       </button>
@@ -556,7 +566,8 @@ export const ProductModal = ({
                             product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {})
                           )
                         }
-                        className="bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg text-[10px] md:text-xs text-red-600 uppercase font-bold tracking-wider transition-all active:scale-95"
+                        disabled={!product.inStock}
+                        className="bg-red-50 hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg text-[10px] md:text-xs text-red-600 uppercase font-bold tracking-wider transition-all active:scale-95"
                       >
                         Очистити
                       </button>
@@ -564,14 +575,17 @@ export const ProductModal = ({
                   </div>
 
                   <div className="grid gap-2">
-                    {product.sizes.map((size) => {
+                    {sortedSizes.map((size) => {
                       const inCart = getInCartCount(size);
                       const current = individualQuantities[size] || 0;
                       const cmLabel = product.sizeChart?.[size];
                       return (
                         <div
                           key={size}
-                          className="flex items-center justify-between p-3 bg-gray-50 rounded-2xl border border-gray-100 hover:border-gray-200 transition-all gap-3"
+                          className={cn(
+                            'flex items-center justify-between p-3 bg-gray-50 rounded-2xl border border-gray-100 transition-all gap-3',
+                            product.inStock ? 'hover:border-gray-200' : 'opacity-60'
+                          )}
                         >
                           <div className="flex flex-col min-w-0 flex-1">
                             <div className="flex items-center flex-wrap gap-2">
@@ -593,32 +607,36 @@ export const ProductModal = ({
                           <div className="flex items-center border border-gray-200 rounded-xl bg-white shadow-sm shrink-0 overflow-hidden">
                             <button
                               onClick={() => updateIndividualQty(size, -1)}
-                              className="p-2.5 hover:bg-gray-50 transition-colors border-r border-gray-100"
-                              disabled={current === 0}
+                              className="p-2.5 hover:bg-gray-50 transition-colors border-r border-gray-100 disabled:cursor-not-allowed"
+                              disabled={!product.inStock || current === 0}
                             >
                               <Minus
                                 className={cn(
                                   'w-4 h-4',
-                                  current === 0 ? 'text-gray-200' : 'text-gray-600'
+                                  !product.inStock || current === 0 ? 'text-gray-200' : 'text-gray-600'
                                 )}
                               />
                             </button>
                             <input
                               type="number"
+                              min={0}
+                              max={999}
                               inputMode="numeric"
+                              disabled={!product.inStock}
                               value={current || ''}
                               onChange={(e) => updateIndividualQty(size, e.target.value)}
                               placeholder="0"
                               className={cn(
-                                'w-12 text-center font-bold text-sm outline-none bg-transparent',
+                                'w-12 text-center font-bold text-sm outline-none bg-transparent tabular-nums disabled:cursor-not-allowed',
                                 current > 0 ? 'text-black' : 'text-gray-400'
                               )}
                             />
                             <button
                               onClick={() => updateIndividualQty(size, 1)}
-                              className="p-2.5 hover:bg-gray-50 transition-colors border-l border-gray-100"
+                              disabled={!product.inStock}
+                              className="p-2.5 hover:bg-gray-50 transition-colors border-l border-gray-100 disabled:cursor-not-allowed"
                             >
-                              <Plus className="w-4 h-4 text-gray-600" />
+                              <Plus className={cn('w-4 h-4', !product.inStock ? 'text-gray-200' : 'text-gray-600')} />
                             </button>
                           </div>
                         </div>
@@ -631,10 +649,12 @@ export const ProductModal = ({
                   <button
                     onClick={handleAdd}
                     disabled={totalPairsSelected === 0 || !product.inStock}
-                    className="w-full bg-black hover:bg-gray-800 text-white py-4 rounded-2xl font-bold transition-all shadow-lg shadow-gray-200 disabled:opacity-50 disabled:shadow-none text-sm md:text-base"
+                    className="w-full bg-black hover:bg-gray-800 text-white py-4 rounded-2xl font-bold transition-all shadow-lg shadow-gray-200 disabled:opacity-50 disabled:shadow-none text-sm md:text-base tabular-nums"
                   >
-                    {totalPairsSelected > 0
-                      ? `Додати до кошика (${totalPairsSelected} пар) — $${totalIndividualPrice}`
+                    {!product.inStock
+                      ? 'Немає в наявності'
+                      : totalPairsSelected > 0
+                      ? `Додати до кошика (${totalPairsSelected} пар) — $${formatUSD(totalIndividualPrice)}`
                       : 'Оберіть розміри'}
                   </button>
                   <button
@@ -645,6 +665,33 @@ export const ProductModal = ({
                   </button>
                 </div>
               </>
+            ) : canViewPrices ? (
+              <div className="flex-1 flex flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest block">
+                    Доступні розміри
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {sortedSizes.map((size) => (
+                      <span
+                        key={size}
+                        className="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold tabular-nums"
+                      >
+                        {size}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900">
+                  Оптова ціна на цю модель зараз уточнюється. Зверніться до менеджера або оберіть іншу модель.
+                </div>
+                <button
+                  onClick={onClose}
+                  className="w-full py-2.5 text-gray-500 hover:text-gray-700 text-xs md:text-sm font-semibold transition-all"
+                >
+                  Закрити
+                </button>
+              </div>
             ) : (
               /* Locked state for guests / pending users */
               <div className="flex-1 flex flex-col justify-between gap-6">

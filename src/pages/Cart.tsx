@@ -20,6 +20,7 @@ import {
   db,
   collection,
   doc,
+  getDoc,
   addDoc,
   updateDoc,
   Timestamp,
@@ -31,7 +32,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { notifyNewOrder } from '../services/telegram';
-import { calculateVolumeDiscount } from '../lib/pricing';
+import { calculateVolumeDiscount, formatUSD } from '../lib/pricing';
 import { trackMetaEvent } from '../lib/tracking';
 import { Sparkles } from 'lucide-react';
 
@@ -48,11 +49,13 @@ export const Cart = ({
   onRemove,
   onClear,
   onUpdateQuantity,
+  onSyncItems,
 }: {
   items: CartItem[];
   onRemove: (id: string) => void;
   onClear: () => void;
   onUpdateQuantity: (id: string, delta: number) => void;
+  onSyncItems: (updater: (prev: CartItem[]) => CartItem[]) => void;
 }) => {
   const { user, profile, canViewPrices, openAccessModal } = useAuth();
   const { settings, rate, formatUAH } = useSettings();
@@ -71,6 +74,87 @@ export const Cart = ({
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<string | null>(null);
+  const [unavailableProductIds, setUnavailableProductIds] = useState<Record<string, string>>({});
+
+  const productIdsKey = Array.from(new Set(items.map((i) => i.productId))).sort().join(',');
+
+  // Keep cart prices & stock fresh against live Firestore data (also protects Repeat Order)
+  useEffect(() => {
+    if (!canViewPrices || !productIdsKey) {
+      setUnavailableProductIds({});
+      return;
+    }
+    let cancelled = false;
+    const ids = productIdsKey.split(',').filter(Boolean);
+
+    (async () => {
+      try {
+        const priceUpdates: Record<string, number> = {};
+        const nameUpdates: Record<string, string> = {};
+        const unavailable: Record<string, string> = {};
+
+        await Promise.all(
+          ids.map(async (pid) => {
+            const [prodSnap, priceSnap] = await Promise.all([
+              getDoc(doc(db, 'products', pid)),
+              getDoc(doc(db, 'product_prices', pid)),
+            ]);
+            if (!prodSnap.exists()) {
+              unavailable[pid] = 'Модель видалено з каталогу';
+              return;
+            }
+            const prodData = prodSnap.data() as { name?: string; inStock?: boolean };
+            if (prodData.name) nameUpdates[pid] = prodData.name;
+            if (prodData.inStock === false) {
+              unavailable[pid] = 'Немає в наявності';
+            }
+            const livePrice = priceSnap.exists()
+              ? (priceSnap.data() as { price?: number }).price
+              : undefined;
+            if (typeof livePrice === 'number' && Number.isFinite(livePrice) && livePrice > 0) {
+              priceUpdates[pid] = livePrice;
+            } else {
+              unavailable[pid] = unavailable[pid] || 'Ціна уточнюється';
+            }
+          })
+        );
+
+        if (cancelled) return;
+        setUnavailableProductIds(unavailable);
+
+        let priceChanged = false;
+        onSyncItems((prev) =>
+          prev.map((item) => {
+            const nextPrice = priceUpdates[item.productId];
+            const nextName = nameUpdates[item.productId];
+            if (
+              (typeof nextPrice === 'number' && nextPrice !== item.price) ||
+              (nextName && nextName !== item.name)
+            ) {
+              if (typeof nextPrice === 'number' && nextPrice !== item.price) {
+                priceChanged = true;
+              }
+              return {
+                ...item,
+                ...(typeof nextPrice === 'number' ? { price: nextPrice } : {}),
+                ...(nextName ? { name: nextName } : {}),
+              };
+            }
+            return item;
+          })
+        );
+        if (priceChanged) {
+          toast.info('Ціни в кошику оновлено до актуальних');
+        }
+      } catch (err) {
+        console.error('Failed to sync cart prices:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canViewPrices, productIdsKey, onSyncItems]);
 
   // Auto-fill checkout fields from saved user profile
   useEffect(() => {
@@ -108,12 +192,15 @@ export const Cart = ({
     setExpandedGroups((prev) => ({ ...prev, [productId]: !prev[productId] }));
   };
 
-  const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const subtotal = Math.round(items.reduce((acc, item) => acc + item.price * item.quantity, 0) * 100) / 100;
   const totalQuantity = items.reduce((acc, item) => acc + item.quantity, 0);
   const volumeInfo = calculateVolumeDiscount(totalQuantity, settings.volumeDiscounts);
   const total = Math.max(0, Number((subtotal - volumeInfo.totalSavings).toFixed(2)));
   const minPairs = settings.minOrderPairs || 0;
   const belowMinPairs = minPairs > 0 && totalQuantity < minPairs;
+  const hasUnavailableItems = items.some(
+    (item) => Boolean(unavailableProductIds[item.productId]) || !(item.price > 0)
+  );
 
   const groupedItems = items.reduce((acc, item) => {
     if (!acc[item.productId]) {
@@ -135,6 +222,10 @@ export const Cart = ({
     }
     if (belowMinPairs) {
       toast.error(`Мінімальне замовлення — ${minPairs} пар`);
+      return;
+    }
+    if (hasUnavailableItems) {
+      toast.error('Видаліть з кошика недоступні моделі або моделі без ціни');
       return;
     }
     if (!isValidPhone(formData.phone)) {
@@ -272,16 +363,28 @@ export const Cart = ({
           {step === 'cart' ? (
             <div className="space-y-4">
               {Object.entries(groupedItems).map(([productId, group]) => {
-                const groupTotal = group.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+                const groupTotal = Math.round(group.items.reduce((sum, i) => sum + i.price * i.quantity, 0) * 100) / 100;
                 const totalPairs = group.items.reduce((sum, i) => sum + i.quantity, 0);
                 const isExpanded = expandedGroups[productId];
                 const summary = group.items.map((item) => `${item.size}(${item.quantity})`).join(', ');
+                const unavailableReason =
+                  unavailableProductIds[productId] ||
+                  (group.items.some((i) => !(i.price > 0)) ? 'Ціна уточнюється' : '');
 
                 return (
                   <div
                     key={productId}
-                    className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm"
+                    className={cn(
+                      'bg-white border rounded-3xl overflow-hidden shadow-sm',
+                      unavailableReason ? 'border-red-300' : 'border-gray-100'
+                    )}
                   >
+                    {unavailableReason && (
+                      <div className="px-4 py-2 bg-red-50 border-b border-red-200 text-red-700 text-xs font-bold flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{unavailableReason} — видаліть позицію, щоб оформити замовлення</span>
+                      </div>
+                    )}
                     <div
                       onClick={() => toggleGroup(productId)}
                       className="flex items-center justify-between p-3 md:p-4 bg-gray-50/50 border-b border-gray-100 cursor-pointer hover:bg-gray-100/50 transition-colors gap-2"
@@ -315,7 +418,7 @@ export const Cart = ({
                       <div className="flex items-center gap-2 md:gap-4 shrink-0">
                         <div className="text-right tabular-nums">
                           <div className="text-sm md:text-base font-black text-gray-900">
-                            ${groupTotal}
+                            ${formatUSD(groupTotal)}
                           </div>
                           <div className="text-[11px] text-zinc-500 font-medium">
                             {formatUAH(groupTotal)}
@@ -628,11 +731,18 @@ export const Cart = ({
               <div className="flex justify-between text-xl font-bold">
                 <span>Разом</span>
                 <div className="text-right">
-                  <div>${total}</div>
+                  <div>${formatUSD(total)}</div>
                   <div className="text-xs text-gray-400 font-medium">{formatUAH(total)}</div>
                 </div>
               </div>
             </div>
+
+            {hasUnavailableItems && (
+              <div className="mb-4 p-3 rounded-xl bg-red-500/20 border border-red-400/40 text-red-200 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>У кошику є недоступні моделі або моделі без ціни. Видаліть їх для оформлення.</span>
+              </div>
+            )}
 
             {belowMinPairs && (
               <div className="mb-4 p-3 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs flex items-start gap-2">
@@ -647,7 +757,7 @@ export const Cart = ({
             {step === 'cart' ? (
               <button
                 onClick={() => setStep('checkout')}
-                disabled={belowMinPairs}
+                disabled={belowMinPairs || hasUnavailableItems}
                 className="w-full bg-white text-black hover:bg-gray-100 py-4 rounded-2xl font-bold transition-all disabled:opacity-40"
               >
                 Оформити замовлення
@@ -655,7 +765,7 @@ export const Cart = ({
             ) : (
               <button
                 form="checkout-form"
-                disabled={isSubmitting || belowMinPairs}
+                disabled={isSubmitting || belowMinPairs || hasUnavailableItems}
                 className="w-full bg-white text-black hover:bg-gray-100 py-4 rounded-2xl font-bold transition-all disabled:opacity-40"
               >
                 {isSubmitting ? 'Надсилаємо...' : 'Підтвердити замовлення'}

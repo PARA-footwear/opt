@@ -513,7 +513,11 @@ export const AdminProductsTab = () => {
       const numericPrice = Number(newProduct.price) || 0;
 
       if (editingId) {
-        await setDoc(doc(db, 'products', editingId), { ...publicData, id: editingId });
+        await setDoc(
+          doc(db, 'products', editingId),
+          { ...publicData, id: editingId },
+          { merge: true }
+        );
         await setDoc(doc(db, 'product_prices', editingId), {
           price: numericPrice,
           updatedAt: Timestamp.now(),
@@ -1839,19 +1843,36 @@ export const AdminProductsTab = () => {
                     >
                       {product.inStock ? 'В наявності' : 'Немає'}
                     </button>
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2">
                       <button
                         onClick={() => startEdit(product)}
                         className="p-2 bg-gray-100 text-gray-600 rounded-xl"
                       >
                         <Settings className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={() => deleteProduct(product.id)}
-                        className="p-2 bg-red-50 text-red-500 rounded-xl"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {confirmDeleteId === product.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => deleteProduct(product.id)}
+                            className="px-2.5 py-1.5 bg-red-600 text-white rounded-xl text-[10px] font-bold"
+                          >
+                            Видалити
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-2 py-1.5 bg-gray-100 text-gray-600 rounded-xl text-[10px] font-bold"
+                          >
+                            Ні
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteId(product.id)}
+                          className="p-2 bg-red-50 text-red-500 rounded-xl"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

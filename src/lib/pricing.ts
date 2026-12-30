@@ -41,14 +41,21 @@ export interface WholesaleCalculation {
   reasonLabel: string;
 }
 
+export function formatUSD(amount: number): string {
+  if (!Number.isFinite(amount)) return '0';
+  const rounded = Math.round(amount * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
 export function isWinterSeason(season?: string): boolean {
   const s = (season || '').trim().toLowerCase();
-  return s === 'зима' || s.includes('зим');
+  return s === 'зима' || s.includes('зим') || s.includes('winter');
 }
 
 export function roundUpToHalfDollar(value: number): number {
-  const clean = Math.round(Math.max(0, value) * 100) / 100;
-  return Math.ceil(clean * 2) / 2;
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  const cents = Math.round(value * 100);
+  return Math.ceil(cents / 50) / 2;
 }
 
 export function computeWholesaleFromCost(
@@ -57,11 +64,20 @@ export function computeWholesaleFromCost(
   config: MarkupConfig
 ): WholesaleCalculation {
   const isWinter = isWinterSeason(season);
-  const added = isWinter ? config.markupWinter : config.markupRegular;
+  if (!Number.isFinite(costPrice) || costPrice <= 0) {
+    return {
+      price: 0,
+      added: 0,
+      isWinter,
+      reasonLabel: 'Без собівартості',
+    };
+  }
+  const rawAdded = isWinter ? config.markupWinter : config.markupRegular;
+  const added = Number.isFinite(rawAdded) ? Math.max(0, rawAdded) : 0;
   const raw = Math.max(0, costPrice + added);
   const price = config.roundMarkupPrice
     ? roundUpToHalfDollar(raw)
-    : Number(raw.toFixed(2));
+    : Math.round(raw * 100) / 100;
   const seasonLabel = isWinter ? 'Зима' : season?.trim() || 'Базова';
   return {
     price,

@@ -511,7 +511,11 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
 
                   {u.accessStatus === 'approved' && u.email !== PRIMARY_ADMIN_EMAIL && (
                     <button
-                      onClick={() => setAccessStatus(u.uid, 'revoked', null)}
+                      onClick={() => {
+                        if (window.confirm(`Закрити оптовий доступ для ${u.displayName || u.phone || u.email}?`)) {
+                          setAccessStatus(u.uid, 'revoked', null);
+                        }
+                      }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold transition-colors"
                     >
                       <XCircle className="w-3.5 h-3.5" />
@@ -521,7 +525,11 @@ export const AdminClientsTab = ({ users }: { users: UserProfile[] }) => {
 
                   {u.accessStatus === 'pending' && (
                     <button
-                      onClick={() => setAccessStatus(u.uid, 'rejected', null)}
+                      onClick={() => {
+                        if (window.confirm(`Відхилити заявку від ${u.displayName || u.phone || u.email}?`)) {
+                          setAccessStatus(u.uid, 'rejected', null);
+                        }
+                      }}
                       className="px-3 py-2 bg-gray-100 hover:bg-red-50 text-gray-500 hover:text-red-600 rounded-xl text-xs font-bold transition-colors"
                     >
                       Відхилити

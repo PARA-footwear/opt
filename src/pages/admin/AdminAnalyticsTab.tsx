@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { AVAILABLE_SIZES, ORDER_STATUS_LABELS, type Order, type UserProfile } from '../../types';
 import { useSettings } from '../../context/SettingsContext';
-import { db, doc, setDoc, normalizePhone } from '../../firebase';
+import { db, doc, setDoc, deleteField, normalizePhone } from '../../firebase';
 import {
   openCommissionReportPrint,
   type MonthlyCommissionRow,
@@ -51,7 +51,10 @@ export const AdminAnalyticsTab = ({
     }
     setSavingCommission(true);
     try {
-      await setDoc(doc(db, 'settings', 'store'), { commissionPerPair: val }, { merge: true });
+      await Promise.all([
+        setDoc(doc(db, 'settings', 'admin'), { commissionPerPair: val }, { merge: true }),
+        setDoc(doc(db, 'settings', 'store'), { commissionPerPair: deleteField() }, { merge: true }),
+      ]);
       toast.success(`Ставку комісії оновлено: $${val.toFixed(2)} / пара`);
     } catch {
       toast.error('Помилка збереження ставки');
@@ -568,7 +571,9 @@ export const AdminAnalyticsTab = ({
           <div className="text-2xl sm:text-3xl font-black text-gray-900 mt-2">
             {stats.approvedClients}
           </div>
-          <div className="text-xs text-gray-400 mt-1">всього клієнтів: {users.length}</div>
+          <div className="text-xs text-gray-400 mt-1">
+            всього клієнтів: {users.filter((u) => u.role !== 'admin').length}
+          </div>
         </div>
       </div>
 

@@ -34,22 +34,58 @@ function buildContactReplyMarkup(phone: string | undefined, webhookUrl: string) 
   return { inline_keyboard: [buttons] };
 }
 
+function escapeHtml(value: string | number | undefined | null): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function splitMessageChunks(text: string, maxLen = 3900): string[] {
+  if (text.length <= maxLen) return [text];
+  const lines = text.split('\n');
+  const chunks: string[] = [];
+  let current = '';
+  for (const line of lines) {
+    if (line.length > maxLen) {
+      if (current) {
+        chunks.push(current);
+        current = '';
+      }
+      for (let i = 0; i < line.length; i += maxLen) {
+        chunks.push(line.slice(i, i + maxLen));
+      }
+      continue;
+    }
+    const candidate = current ? `${current}\n${line}` : line;
+    if (candidate.length > maxLen) {
+      chunks.push(current);
+      current = line;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
 async function sendChunkedMessage(
   webhookUrl: string,
   messages: string[],
   replyMarkup?: Record<string, unknown>
 ): Promise<boolean> {
+  const chunks = messages.flatMap((m) => splitMessageChunks(m));
   let allOk = true;
-  for (let idx = 0; idx < messages.length; idx++) {
-    const text = messages[idx];
-    const isLast = idx === messages.length - 1;
+  for (let idx = 0; idx < chunks.length; idx++) {
+    const text = chunks[idx];
+    const isLast = idx === chunks.length - 1;
     try {
       const res = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text,
-          parse_mode: 'Markdown',
+          parse_mode: 'HTML',
           ...(isLast && replyMarkup ? { reply_markup: replyMarkup } : {}),
         }),
       });
@@ -262,15 +298,15 @@ export async function notifyNewOrder(params: {
   if (!url) return false;
 
   const caption = [
-    `🛍️ *Нове замовлення #${params.orderNumber}*`,
-    `👤 *Клієнт:* ${params.customer.name}`,
-    `📞 *Телефон:* ${params.customer.phone}`,
-    `📍 *Місто:* ${params.customer.city}`,
-    `🚚 *Доставка:* ${params.customer.delivery}`,
-    params.customer.comment ? `💬 *Коментар:* ${params.customer.comment}` : null,
+    `🛍️ <b>Нове замовлення #${escapeHtml(params.orderNumber)}</b>`,
+    `👤 <b>Клієнт:</b> ${escapeHtml(params.customer.name)}`,
+    `📞 <b>Телефон:</b> ${escapeHtml(params.customer.phone)}`,
+    `📍 <b>Місто:</b> ${escapeHtml(params.customer.city)}`,
+    `🚚 <b>Доставка:</b> ${escapeHtml(params.customer.delivery)}`,
+    params.customer.comment ? `💬 <b>Коментар:</b> ${escapeHtml(params.customer.comment)}` : null,
     '',
-    `📦 *Всього пар:* ${params.totalPairs}`,
-    `💰 *Разом:* $${params.total} (${params.totalUAH})`,
+    `📦 <b>Всього пар:</b> ${params.totalPairs}`,
+    `💰 <b>Разом:</b> $${Number(params.total.toFixed(2))} (${escapeHtml(params.totalUAH)})`,
   ]
     .filter((line) => line !== null)
     .join('\n');
@@ -284,9 +320,9 @@ export async function notifyNewOrder(params: {
 
   const fallbackList = Object.entries(groupedByProduct)
     .map(([name, productItems]) => {
-      const sizesStr = productItems.map((i) => `${i.size}(${i.quantity})`).join(', ');
+      const sizesStr = productItems.map((i) => `${escapeHtml(i.size)}(${i.quantity})`).join(', ');
       const qty = productItems.reduce((s, i) => s + i.quantity, 0);
-      return `• *${name}*: ${sizesStr} — ${qty} пар`;
+      return `• <b>${escapeHtml(name)}</b>: ${sizesStr} — ${qty} пар`;
     })
     .join('\n');
 
@@ -309,7 +345,7 @@ export async function notifyNewOrder(params: {
           photoBase64,
           caption,
           text: fallbackText,
-          parse_mode: 'Markdown',
+          parse_mode: 'HTML',
           ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
         }),
       });
@@ -336,16 +372,16 @@ export async function notifyAccessRequest(params: {
   if (!url) return false;
 
   const title = params.autoApproved
-    ? '✅ *Новий оптовик зайшов за інвайтом!*'
-    : '🔐 *Нова заявка на оптовий доступ!*';
+    ? '✅ <b>Новий оптовик зайшов за інвайтом!</b>'
+    : '🔐 <b>Нова заявка на оптовий доступ!</b>';
 
   const lines = [
     title,
-    `👤 *Ім'я:* ${params.name}`,
-    `📞 *Телефон:* ${params.phone}`,
-    params.city ? `📍 *Місто:* ${params.city}` : null,
-    params.businessInfo ? `🏪 *Магазин / Instagram:* ${params.businessInfo}` : null,
-    params.inviteCode ? `🎟️ *Інвайт-код:* \`${params.inviteCode}\`` : null,
+    `👤 <b>Ім'я:</b> ${escapeHtml(params.name)}`,
+    `📞 <b>Телефон:</b> ${escapeHtml(params.phone)}`,
+    params.city ? `📍 <b>Місто:</b> ${escapeHtml(params.city)}` : null,
+    params.businessInfo ? `🏪 <b>Магазин / Instagram:</b> ${escapeHtml(params.businessInfo)}` : null,
+    params.inviteCode ? `🎟️ <b>Інвайт-код:</b> <code>${escapeHtml(params.inviteCode)}</code>` : null,
     '',
     params.autoApproved
       ? 'Доступ активовано автоматично.'

@@ -122,10 +122,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Store settings (exchange rate, manager TG/Viber links, wholesale notice)
-    match /settings/{settingId} {
+    // Public store settings (exchange rate, manager TG/Viber links, wholesale notice)
+    match /settings/store {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // Admin-only settings (commissionPerPair, markupRegular, markupWinter, roundMarkupPrice)
+    match /settings/admin {
+      allow read, write: if isAdmin();
+    }
+
+    // Any other settings documents default to admin-only
+    match /settings/{settingId} {
+      allow read, write: if isAdmin();
     }
 
     // Invite codes (anyone with the exact code can fetch it to validate; only admin can list/create/delete)
@@ -135,6 +145,7 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (
         isAuthenticated() &&
+        hasValidInvite(code) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount']) &&
         request.resource.data.usedCount == resource.data.usedCount + 1
       );
@@ -143,7 +154,14 @@ service cloud.firestore {
     // Wholesale orders
     match /orders/{orderId} {
       allow read: if isAdmin() || (isAuthenticated() && resource.data.customer.uid == request.auth.uid);
-      allow create: if canViewPrices() && isValidOrder(request.resource.data) && request.resource.data.customer.uid == request.auth.uid;
+      allow create: if canViewPrices() &&
+                       isValidOrder(request.resource.data) &&
+                       'uid' in request.resource.data.customer &&
+                       request.resource.data.customer.uid == request.auth.uid &&
+                       request.resource.data.status == 'pending' &&
+                       request.resource.data.items.size() > 0 &&
+                       !('ttn' in request.resource.data) &&
+                       !('adminNote' in request.resource.data);
       allow update: if isAdmin() && isValidOrder(request.resource.data);
       allow delete: if isAdmin();
     }
@@ -153,6 +171,7 @@ service cloud.firestore {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isAdmin() || (
         isAuthenticated() && isOwner(userId) && isValidUserCreate(request.resource.data) &&
+        !('discountPerPair' in request.resource.data) &&
         (
           (request.resource.data.role == 'admin' &&
            request.resource.data.accessStatus == 'approved' &&
@@ -170,13 +189,19 @@ service cloud.firestore {
         isOwner(userId) &&
         request.resource.data.role == resource.data.role &&
         (
-          // Client updating their own profile fields (city, delivery, displayName, businessInfo)
-          request.resource.data.accessStatus == resource.data.accessStatus ||
-          // Pending client activating a valid invite code
+          // Case A: Client updating their own profile info only
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'phone', 'city', 'delivery', 'businessInfo'
+          ]) ||
+          // Case B: Pending client redeeming a valid invite code
           (resource.data.accessStatus == 'pending' &&
            request.resource.data.accessStatus == 'approved' &&
            'inviteCodeUsed' in request.resource.data &&
-           hasValidInvite(request.resource.data.inviteCodeUsed))
+           hasValidInvite(request.resource.data.inviteCodeUsed) &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'accessStatus', 'accessExpiresAt', 'inviteCodeUsed',
+             'displayName', 'phone', 'city', 'delivery', 'businessInfo'
+           ]))
         )
       );
       allow delete: if isAdmin();

@@ -475,7 +475,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         return [
           entry.folderName,
           ex?.category || 'Кеди',
-          ex?.price ?? 0,
+          ex?.costPrice ?? '',
           sizesStr,
           ex?.season || '',
           ex?.material || '',
@@ -653,11 +653,13 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         }
 
         await setDoc(docRef, productPayload, { merge: true });
-        await setDoc(
-          doc(db, 'product_prices', docRef.id),
-          { price: row.price, updatedAt: Timestamp.now() },
-          { merge: true }
-        );
+        if (!existing || row.price > 0) {
+          await setDoc(
+            doc(db, 'product_prices', docRef.id),
+            { price: row.price, updatedAt: Timestamp.now() },
+            { merge: true }
+          );
+        }
         if (row.baseCost > 0) {
           await setDoc(
             doc(db, 'product_costs', docRef.id),

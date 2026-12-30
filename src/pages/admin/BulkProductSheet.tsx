@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Save, X, CheckSquare, Square, RotateCcw, Trash2, Calculator, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
-import { db, doc, setDoc } from '../../firebase';
+import { db, doc, setDoc, deleteField } from '../../firebase';
 import {
   AVAILABLE_SIZES,
   type Product,
@@ -162,15 +162,26 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   const handleSaveAndRecalcMarkup = async () => {
     setSavingMarkup(true);
     try {
-      await setDoc(
-        doc(db, 'settings', 'store'),
-        {
-          markupRegular: markupConfig.markupRegular,
-          markupWinter: markupConfig.markupWinter,
-          roundMarkupPrice: markupConfig.roundMarkupPrice,
-        },
-        { merge: true }
-      );
+      await Promise.all([
+        setDoc(
+          doc(db, 'settings', 'admin'),
+          {
+            markupRegular: markupConfig.markupRegular,
+            markupWinter: markupConfig.markupWinter,
+            roundMarkupPrice: markupConfig.roundMarkupPrice,
+          },
+          { merge: true }
+        ),
+        setDoc(
+          doc(db, 'settings', 'store'),
+          {
+            markupRegular: deleteField(),
+            markupWinter: deleteField(),
+            roundMarkupPrice: deleteField(),
+          },
+          { merge: true }
+        ),
+      ]);
 
       let recalculated = 0;
       setDrafts((prev) => {
@@ -410,7 +421,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       const d = drafts[p.id];
       if (!d) continue;
       if (
-        p.name !== d.name ||
+        p.name !== d.name.trim() ||
         (p.price ?? 0) !== Number(d.price) ||
         (p.costPrice ?? 0) !== Number(d.costPrice || 0) ||
         Boolean(p.manualPrice) !== Boolean(d.manualPrice) ||
@@ -574,7 +585,11 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
         const val = Number(lines[i].replace(',', '.').replace(/[^\d.-]/g, ''));
         if (isNaN(val) || val < 0) continue;
         const current = next[target.id] || getDraft(target);
-        next[target.id] = { ...current, price: val };
+        next[target.id] = {
+          ...current,
+          price: val,
+          manualPrice: current.costPrice > 0,
+        };
         filled += 1;
       }
       return next;
@@ -605,6 +620,9 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   };
 
   const handleResetChanges = () => {
+    if (changedCount > 0 && !window.confirm(`Скинути всі незбережені зміни (${changedCount} шт.)?`)) {
+      return;
+    }
     const fresh: Record<string, BulkDraft> = {};
     products.forEach((p) => {
       fresh[p.id] = {
@@ -1522,8 +1540,11 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-semibold text-gray-800"
                     >
                       <option value="">Вручну</option>
+                      {d.lastName && !shoeLasts.some((l) => l.name === d.lastName) && (
+                        <option value={d.lastName}>{d.lastName}</option>
+                      )}
                       {shoeLasts.map((preset) => (
-                        <option key={preset.id} value={preset.id}>
+                        <option key={preset.id} value={preset.name}>
                           {preset.name}
                         </option>
                       ))}

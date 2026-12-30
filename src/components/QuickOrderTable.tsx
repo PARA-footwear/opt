@@ -5,7 +5,7 @@ import { cn } from '@/src/lib/utils';
 import { AVAILABLE_SIZES, PRODUCT_BADGE_META, type CartItem, type Product } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/SettingsContext';
-import { getEffectivePrice } from '../lib/pricing';
+import { getEffectivePrice, formatUSD } from '../lib/pricing';
 
 interface QuickOrderTableProps {
   products: Product[];
@@ -99,9 +99,9 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
     let addedLines = 0;
     for (const p of products) {
       const row = quantities[p.id];
-      if (!row) continue;
+      if (!row || !p.inStock) continue;
       const effPrice = getEffectivePrice(p.price, vipDiscount);
-      if (typeof effPrice !== 'number') continue;
+      if (typeof effPrice !== 'number' || effPrice <= 0) continue;
 
       for (const [size, rawQty] of Object.entries(row) as [string, number][]) {
         const qty = Number(rawQty) || 0;
@@ -193,15 +193,19 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                 </button>
 
                 <div className="text-right shrink-0 tabular-nums">
-                  {canViewPrices && typeof effPrice === 'number' ? (
+                  {canViewPrices && typeof effPrice === 'number' && effPrice > 0 ? (
                     <>
                       <div className="text-base font-black text-zinc-950 leading-none">
-                        ${effPrice}
+                        ${formatUSD(effPrice)}
                       </div>
                       <div className="text-[11px] text-zinc-500 font-semibold mt-0.5">
                         {formatUAH(effPrice)}
                       </div>
                     </>
+                  ) : canViewPrices ? (
+                    <span className="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-bold">
+                      Ціна уточн.
+                    </span>
                   ) : (
                     <button
                       type="button"
@@ -218,9 +222,10 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
               {product.inStock && (
                 <>
                   <div className="grid grid-cols-4 gap-2">
-                    {product.sizes.map((size) => {
+                    {[...product.sizes].sort((a, b) => Number(a) - Number(b)).map((size) => {
                       const val = row[size] || 0;
                       const isActive = val > 0;
+                      const hasValidPrice = typeof effPrice === 'number' && effPrice > 0;
 
                       if (!canViewPrices) {
                         return (
@@ -228,6 +233,17 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                             key={size}
                             onClick={() => openAccessModal('register')}
                             className="py-2 rounded-xl border border-gray-200 bg-gray-50 text-center text-xs font-bold text-gray-500"
+                          >
+                            {size}
+                          </div>
+                        );
+                      }
+
+                      if (!hasValidPrice) {
+                        return (
+                          <div
+                            key={size}
+                            className="py-2 rounded-xl border border-gray-200 bg-gray-50 text-center text-xs font-bold text-gray-400"
                           >
                             {size}
                           </div>
@@ -289,7 +305,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                   </div>
 
                   {/* Quick row footer */}
-                  {canViewPrices && (
+                  {canViewPrices && typeof effPrice === 'number' && effPrice > 0 && (
                     <div className="flex items-center justify-between pt-1">
                       <div className="flex items-center gap-2">
                         <button
@@ -310,10 +326,10 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                         )}
                       </div>
 
-                      {rowPairs > 0 && typeof effPrice === 'number' && (
-                        <div className="text-right">
+                      {rowPairs > 0 && (
+                        <div className="text-right tabular-nums">
                           <span className="text-xs font-black text-emerald-700">
-                            {rowPairs} пар • ${(rowPairs * effPrice).toFixed(0)}
+                            {rowPairs} пар • ${formatUSD(rowPairs * effPrice)}
                           </span>
                         </div>
                       )}
@@ -406,11 +422,15 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     </td>
 
                     <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
-                      {canViewPrices && typeof effPrice === 'number' ? (
+                      {canViewPrices && typeof effPrice === 'number' && effPrice > 0 ? (
                         <div>
-                          <div className="font-black text-gray-900">${effPrice}</div>
+                          <div className="font-black text-gray-900">${formatUSD(effPrice)}</div>
                           <div className="text-[11px] text-zinc-500 font-medium">{formatUAH(effPrice)}</div>
                         </div>
+                      ) : canViewPrices ? (
+                        <span className="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-bold">
+                          Ціна уточн.
+                        </span>
                       ) : (
                         <button
                           type="button"
@@ -425,6 +445,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     {AVAILABLE_SIZES.map((size) => {
                       const hasSize = product.sizes.includes(size);
                       const val = row[size] || 0;
+                      const canOrder = canViewPrices && typeof effPrice === 'number' && effPrice > 0;
                       return (
                         <td key={size} className="py-2 px-1 text-center">
                           {hasSize && product.inStock ? (
@@ -432,16 +453,16 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                               type="number"
                               min={0}
                               max={999}
-                              disabled={!canViewPrices}
+                              disabled={!canOrder}
                               value={val === 0 ? '' : val}
                               placeholder="·"
                               onChange={(e) => setQty(product.id, size, Number(e.target.value))}
                               className={cn(
-                                'w-10 h-9 text-center rounded-lg border text-sm font-bold outline-none transition-all',
+                                'w-10 h-9 text-center rounded-lg border text-sm font-bold outline-none transition-all tabular-nums',
                                 val > 0
                                   ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
                                   : 'border-gray-200 bg-white focus:border-black',
-                                !canViewPrices && 'cursor-not-allowed bg-gray-50'
+                                !canOrder && 'cursor-not-allowed bg-gray-50'
                               )}
                             />
                           ) : (
@@ -452,7 +473,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     })}
 
                     <td className="py-2 px-2 text-center">
-                      {product.inStock && canViewPrices ? (
+                      {product.inStock && canViewPrices && typeof effPrice === 'number' && effPrice > 0 ? (
                         <button
                           type="button"
                           onClick={() => addPackToRow(product)}
@@ -470,9 +491,9 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                       {rowPairs > 0 ? (
                         <div>
                           <div className="font-black text-emerald-700">{rowPairs} пар</div>
-                          {typeof effPrice === 'number' && (
+                          {typeof effPrice === 'number' && effPrice > 0 && (
                             <div className="text-[10px] text-gray-500 font-bold">
-                              ${(rowPairs * effPrice).toFixed(0)}
+                              ${formatUSD(rowPairs * effPrice)}
                             </div>
                           )}
                         </div>
@@ -495,8 +516,8 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
             <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-bold">
               Обрано у швидкому прайсі
             </div>
-            <div className="text-sm sm:text-lg font-black">
-              {summary.pairs} пар ({summary.modelsCount} мод.) • ${summary.totalUsd}
+            <div className="text-sm sm:text-lg font-black tabular-nums">
+              {summary.pairs} пар ({summary.modelsCount} мод.) • ${formatUSD(summary.totalUsd)}
               <span className="text-xs font-medium text-zinc-400 ml-1.5">
                 ({formatUAH(summary.totalUsd)})
               </span>

@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Save, Send } from 'lucide-react';
 import { toast } from 'sonner';
-import { db, doc, setDoc } from '../../firebase';
+import { db, doc, setDoc, deleteField } from '../../firebase';
 import { useSettings } from '../../context/SettingsContext';
 import type { StoreSettings } from '../../types';
 import { notifyAccessRequest } from '../../services/telegram';
@@ -12,23 +12,66 @@ export const AdminSettingsTab = () => {
   const [form, setForm] = useState<StoreSettings>(settings);
   const [saving, setSaving] = useState(false);
   const [testingTg, setTestingTg] = useState(false);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
-    setForm(settings);
+    if (!dirtyRef.current) {
+      setForm(settings);
+    }
   }, [settings]);
+
+  const updateForm = (next: StoreSettings) => {
+    dirtyRef.current = true;
+    setForm(next);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await setDoc(doc(db, 'settings', 'store'), {
-        ...form,
-        manualRate: Number(form.manualRate) || 42,
-        minOrderPairs: Math.max(0, Number(form.minOrderPairs) || 0),
-        commissionPerPair: Math.max(0, Number(form.commissionPerPair) || 0),
-        volumeDiscounts: [],
-        metaPixelId: (form.metaPixelId || '').trim(),
-      });
+      const {
+        commissionPerPair,
+        markupRegular,
+        markupWinter,
+        roundMarkupPrice,
+        customCategories: _c1,
+        customSeasons: _c2,
+        customMaterials: _c3,
+        customColors: _c4,
+        customLinings: _c5,
+        customLasts: _c6,
+        ...publicFields
+      } = form;
+
+      await Promise.all([
+        setDoc(
+          doc(db, 'settings', 'store'),
+          {
+            ...publicFields,
+            manualRate: Number(form.manualRate) || 42,
+            minOrderPairs: Math.max(0, Number(form.minOrderPairs) || 0),
+            volumeDiscounts: [],
+            metaPixelId: (form.metaPixelId || '').trim(),
+            // Remove legacy admin-only fields from public settings/store
+            commissionPerPair: deleteField(),
+            markupRegular: deleteField(),
+            markupWinter: deleteField(),
+            roundMarkupPrice: deleteField(),
+          },
+          { merge: true }
+        ),
+        setDoc(
+          doc(db, 'settings', 'admin'),
+          {
+            commissionPerPair: Math.max(0, Number(commissionPerPair) || 0),
+            ...(typeof markupRegular === 'number' ? { markupRegular } : {}),
+            ...(typeof markupWinter === 'number' ? { markupWinter } : {}),
+            ...(typeof roundMarkupPrice === 'boolean' ? { roundMarkupPrice } : {}),
+          },
+          { merge: true }
+        ),
+      ]);
+      dirtyRef.current = false;
       toast.success('Налаштування збережено');
     } catch (err) {
       console.error('Save settings error:', err);
@@ -71,7 +114,7 @@ export const AdminSettingsTab = () => {
               type="radio"
               name="rateMode"
               checked={form.rateMode === 'nbu'}
-              onChange={() => setForm({ ...form, rateMode: 'nbu' })}
+              onChange={() => updateForm({ ...form, rateMode: 'nbu' })}
               className="accent-black"
             />
             <div>
@@ -85,7 +128,7 @@ export const AdminSettingsTab = () => {
               type="radio"
               name="rateMode"
               checked={form.rateMode === 'manual'}
-              onChange={() => setForm({ ...form, rateMode: 'manual' })}
+              onChange={() => updateForm({ ...form, rateMode: 'manual' })}
               className="accent-black"
             />
             <div>
@@ -104,7 +147,7 @@ export const AdminSettingsTab = () => {
               type="number"
               step="0.05"
               value={form.manualRate}
-              onChange={(e) => setForm({ ...form, manualRate: Number(e.target.value) })}
+              onChange={(e) => updateForm({ ...form, manualRate: Number(e.target.value) })}
               className="w-40 px-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold"
             />
           </div>
@@ -128,7 +171,7 @@ export const AdminSettingsTab = () => {
             <input
               type="text"
               value={form.managerTelegram}
-              onChange={(e) => setForm({ ...form, managerTelegram: e.target.value })}
+              onChange={(e) => updateForm({ ...form, managerTelegram: e.target.value })}
               placeholder="@braxton_opt"
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
             />
@@ -141,7 +184,7 @@ export const AdminSettingsTab = () => {
             <input
               type="text"
               value={form.managerViber}
-              onChange={(e) => setForm({ ...form, managerViber: e.target.value })}
+              onChange={(e) => updateForm({ ...form, managerViber: e.target.value })}
               placeholder="+380671234567"
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
             />
@@ -154,7 +197,7 @@ export const AdminSettingsTab = () => {
             <input
               type="tel"
               value={form.managerPhone}
-              onChange={(e) => setForm({ ...form, managerPhone: e.target.value })}
+              onChange={(e) => updateForm({ ...form, managerPhone: e.target.value })}
               placeholder="+380671234567"
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
             />
@@ -168,7 +211,7 @@ export const AdminSettingsTab = () => {
               type="number"
               min={0}
               value={form.minOrderPairs}
-              onChange={(e) => setForm({ ...form, minOrderPairs: Number(e.target.value) })}
+              onChange={(e) => updateForm({ ...form, minOrderPairs: Number(e.target.value) })}
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold"
             />
           </div>
@@ -181,7 +224,7 @@ export const AdminSettingsTab = () => {
           <input
             type="text"
             value={form.heroTitle || ''}
-            onChange={(e) => setForm({ ...form, heroTitle: e.target.value })}
+            onChange={(e) => updateForm({ ...form, heroTitle: e.target.value })}
             placeholder="Закритий оптовий шоурум взуття"
             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold"
           />
@@ -194,7 +237,7 @@ export const AdminSettingsTab = () => {
           <input
             type="text"
             value={form.heroSubtitle || ''}
-            onChange={(e) => setForm({ ...form, heroSubtitle: e.target.value })}
+            onChange={(e) => updateForm({ ...form, heroSubtitle: e.target.value })}
             placeholder="Виготовлення під замовлення 1–2 тижні • Опт поштучно та ростовками • Власне виробництво"
             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
           />
@@ -219,7 +262,7 @@ export const AdminSettingsTab = () => {
             min={0}
             value={form.commissionPerPair ?? 2}
             onChange={(e) =>
-              setForm({ ...form, commissionPerPair: Math.max(0, Number(e.target.value) || 0) })
+              updateForm({ ...form, commissionPerPair: Math.max(0, Number(e.target.value) || 0) })
             }
             className="w-28 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-bold tabular-nums"
           />
@@ -238,7 +281,7 @@ export const AdminSettingsTab = () => {
         <input
           type="text"
           value={form.metaPixelId || ''}
-          onChange={(e) => setForm({ ...form, metaPixelId: e.target.value })}
+          onChange={(e) => updateForm({ ...form, metaPixelId: e.target.value })}
           placeholder="Наприклад: 123456789012345"
           className="w-full max-w-sm px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm font-mono"
         />
@@ -257,7 +300,7 @@ export const AdminSettingsTab = () => {
           <input
             type="url"
             value={form.telegramWebhookUrl}
-            onChange={(e) => setForm({ ...form, telegramWebhookUrl: e.target.value })}
+            onChange={(e) => updateForm({ ...form, telegramWebhookUrl: e.target.value })}
             placeholder="https://braxton-tg.yourname.workers.dev"
             className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
           />
