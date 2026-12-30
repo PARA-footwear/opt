@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Save, X, CheckSquare, Square, RotateCcw, Trash2, Calculator, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Save, X, CheckSquare, Square, RotateCcw, Trash2, Calculator, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { db, doc, setDoc } from '../../firebase';
@@ -80,6 +80,22 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
   const [deletingSelected, setDeletingSelected] = useState(false);
   const [quickFilter, setQuickFilter] = useState<'all' | 'missing_any' | 'missing_price'>('all');
+  const [sortBy, setSortBy] = useState<{
+    field:
+      | 'name'
+      | 'category'
+      | 'costPrice'
+      | 'price'
+      | 'inStock'
+      | 'lastName'
+      | 'sizes'
+      | 'season'
+      | 'material'
+      | 'color'
+      | 'lining'
+      | 'badge';
+    dir: 'asc' | 'desc';
+  } | null>(null);
   const [sizeEditorProduct, setSizeEditorProduct] = useState<Product | null>(null);
   const [hoverPreview, setHoverPreview] = useState<{
     src: string;
@@ -260,13 +276,81 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
     [filteredProducts, drafts]
   );
 
+  const toggleSort = (
+    field:
+      | 'name'
+      | 'category'
+      | 'costPrice'
+      | 'price'
+      | 'inStock'
+      | 'lastName'
+      | 'sizes'
+      | 'season'
+      | 'material'
+      | 'color'
+      | 'lining'
+      | 'badge'
+  ) => {
+    setSortBy((prev) => {
+      if (!prev || prev.field !== field) return { field, dir: 'asc' };
+      if (prev.dir === 'asc') return { field, dir: 'desc' };
+      return null;
+    });
+  };
+
+  const renderSortIcon = (field: string) => {
+    if (!sortBy || sortBy.field !== field) {
+      return <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60 shrink-0" />;
+    }
+    return sortBy.dir === 'asc' ? (
+      <ArrowUp className="w-3 h-3 text-black shrink-0" />
+    ) : (
+      <ArrowDown className="w-3 h-3 text-black shrink-0" />
+    );
+  };
+
   const visibleProducts = useMemo(() => {
-    if (quickFilter === 'missing_price')
-      return filteredProducts.filter((p) => hasSavedMissingPrice(p));
-    if (quickFilter === 'missing_any')
-      return filteredProducts.filter((p) => hasSavedMissingAny(p));
-    return filteredProducts;
-  }, [filteredProducts, quickFilter]);
+    let list = filteredProducts;
+    if (quickFilter === 'missing_price') {
+      list = filteredProducts.filter((p) => hasSavedMissingPrice(p));
+    } else if (quickFilter === 'missing_any') {
+      list = filteredProducts.filter((p) => hasSavedMissingAny(p));
+    }
+    if (!sortBy) return list;
+
+    const { field, dir } = sortBy;
+    const mul = dir === 'asc' ? 1 : -1;
+    // Sort by saved product fields so rows never jump mid-typing
+    return [...list].sort((a, b) => {
+      let cmp = 0;
+      switch (field) {
+        case 'costPrice':
+          cmp = (a.costPrice ?? 0) - (b.costPrice ?? 0);
+          break;
+        case 'price':
+          cmp = (a.price ?? 0) - (b.price ?? 0);
+          break;
+        case 'inStock':
+          cmp = (a.inStock ? 1 : 0) - (b.inStock ? 1 : 0);
+          break;
+        case 'sizes':
+          cmp = (a.sizes?.length ?? 0) - (b.sizes?.length ?? 0);
+          break;
+        case 'name':
+        case 'category':
+        case 'lastName':
+        case 'season':
+        case 'material':
+        case 'color':
+        case 'lining':
+        case 'badge':
+          cmp = (a[field] || '').localeCompare(b[field] || '', 'uk', { numeric: true });
+          break;
+      }
+      if (cmp !== 0) return cmp * mul;
+      return a.name.localeCompare(b.name, 'uk', { numeric: true });
+    });
+  }, [filteredProducts, quickFilter, sortBy]);
 
   const updateRow = (id: string, p: Product, patch: Partial<BulkDraft>) => {
     setDrafts((prev) => ({
@@ -938,19 +1022,115 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                 />
               </th>
               <th className="border border-gray-300 w-9 py-2 text-center text-gray-500">#</th>
-              <th className="border border-gray-300 px-2.5 py-2 text-left min-w-[120px]">A • Модель</th>
-              <th className="border border-gray-300 px-2.5 py-2 text-left min-w-[115px]">B • Категорія</th>
-              <th className="border border-gray-300 px-2 py-2 text-right w-24">C • Собів. ($)</th>
-              <th className="border border-gray-300 px-2 py-2 text-right w-24">D • Опт ($)</th>
+              <th
+                onClick={() => toggleSort('name')}
+                className="border border-gray-300 px-2.5 py-2 text-left min-w-[120px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за назвою"
+              >
+                <span className="inline-flex items-center gap-1">
+                  A • Модель {renderSortIcon('name')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('category')}
+                className="border border-gray-300 px-2.5 py-2 text-left min-w-[115px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за категорією"
+              >
+                <span className="inline-flex items-center gap-1">
+                  B • Категорія {renderSortIcon('category')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('costPrice')}
+                className="border border-gray-300 px-2 py-2 text-right w-24 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за собівартістю"
+              >
+                <span className="inline-flex items-center justify-end gap-1 w-full">
+                  C • Собів. ($) {renderSortIcon('costPrice')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('price')}
+                className="border border-gray-300 px-2 py-2 text-right w-24 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за оптовою ціною"
+              >
+                <span className="inline-flex items-center justify-end gap-1 w-full">
+                  D • Опт ($) {renderSortIcon('price')}
+                </span>
+              </th>
               <th className="border border-gray-300 px-2 py-2 text-left min-w-[140px]">E • Розрахунок</th>
-              <th className="border border-gray-300 px-2 py-2 text-center w-20">F • Є/Ні</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">G • Колодка</th>
-              <th className="border border-gray-300 px-2 py-2 text-center w-24">H • Розміри</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[110px]">I • Сезон</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[130px]">J • Матеріал</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">K • Колір</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[120px]">L • Підкладка</th>
-              <th className="border border-gray-300 px-2 py-2 text-left w-28">M • Бейдж</th>
+              <th
+                onClick={() => toggleSort('inStock')}
+                className="border border-gray-300 px-2 py-2 text-center w-20 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за наявністю"
+              >
+                <span className="inline-flex items-center justify-center gap-1 w-full">
+                  F • Є/Ні {renderSortIcon('inStock')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('lastName')}
+                className="border border-gray-300 px-2 py-2 text-left min-w-[105px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за колодкою"
+              >
+                <span className="inline-flex items-center gap-1">
+                  G • Колодка {renderSortIcon('lastName')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('sizes')}
+                className="border border-gray-300 px-2 py-2 text-center w-24 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за кількістю розмірів"
+              >
+                <span className="inline-flex items-center justify-center gap-1 w-full">
+                  H • Розміри {renderSortIcon('sizes')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('season')}
+                className="border border-gray-300 px-2 py-2 text-left min-w-[110px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за сезоном"
+              >
+                <span className="inline-flex items-center gap-1">
+                  I • Сезон {renderSortIcon('season')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('material')}
+                className="border border-gray-300 px-2 py-2 text-left min-w-[130px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за матеріалом"
+              >
+                <span className="inline-flex items-center gap-1">
+                  J • Матеріал {renderSortIcon('material')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('color')}
+                className="border border-gray-300 px-2 py-2 text-left min-w-[105px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за кольором"
+              >
+                <span className="inline-flex items-center gap-1">
+                  K • Колір {renderSortIcon('color')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('lining')}
+                className="border border-gray-300 px-2 py-2 text-left min-w-[120px] cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за підкладкою"
+              >
+                <span className="inline-flex items-center gap-1">
+                  L • Підкладка {renderSortIcon('lining')}
+                </span>
+              </th>
+              <th
+                onClick={() => toggleSort('badge')}
+                className="border border-gray-300 px-2 py-2 text-left w-28 cursor-pointer select-none hover:bg-gray-300/70 transition-colors"
+                title="Сортувати за бейджем"
+              >
+                <span className="inline-flex items-center gap-1">
+                  M • Бейдж {renderSortIcon('badge')}
+                </span>
+              </th>
             </tr>
           </thead>
           <tbody>

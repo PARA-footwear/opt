@@ -656,32 +656,51 @@ export const AdminProductsTab = () => {
   };
 
   const handleExportCsv = () => {
+    // Columns A..M match BulkProductSheet 1-to-1; technical ID is in column N
     const header = [
+      'Модель',
+      'Категорія',
+      'Собів. ($)',
+      'Опт ($)',
+      'Розрахунок',
+      'Є/Ні',
+      'Колодка',
+      'Розміри',
+      'Сезон',
+      'Матеріал',
+      'Колір',
+      'Підкладка',
+      'Бейдж',
       'id',
-      'name',
-      'category',
-      'price_usd',
-      'inStock',
-      'badge',
-      'season',
-      'material',
-      'color',
-      'lining',
     ].join(',');
-    const rows = products.map((p) =>
-      [
-        p.id,
-        `"${(p.name || '').replace(/"/g, '""')}"`,
-        `"${(p.category || '').replace(/"/g, '""')}"`,
+    const esc = (v: string) => `"${(v || '').replace(/"/g, '""')}"`;
+    const rows = products.map((p) => {
+      const calcLabel =
+        p.costPrice && p.costPrice > 0
+          ? p.manualPrice
+            ? 'вручну'
+            : 'авто'
+          : '';
+      const sizesStr = [...(p.sizes || [])]
+        .sort((a, b) => Number(a) - Number(b))
+        .join(',');
+      return [
+        esc(p.name || ''),
+        esc(p.category || ''),
+        p.costPrice ?? '',
         p.price ?? 0,
+        esc(calcLabel),
         p.inStock ? '1' : '0',
+        esc(p.lastName || ''),
+        esc(sizesStr),
+        esc(p.season || ''),
+        esc(p.material || ''),
+        esc(p.color || ''),
+        esc(p.lining || ''),
         p.badge || 'none',
-        `"${(p.season || '').replace(/"/g, '""')}"`,
-        `"${(p.material || '').replace(/"/g, '""')}"`,
-        `"${(p.color || '').replace(/"/g, '""')}"`,
-        `"${(p.lining || '').replace(/"/g, '""')}"`,
-      ].join(',')
-    );
+        p.id,
+      ].join(',');
+    });
     const csv = '\uFEFF' + [header, ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -690,7 +709,7 @@ export const AdminProductsTab = () => {
     a.download = `braxton-opt-products-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('CSV-прайс експортовано');
+    toast.success('CSV-прайс експортовано (стовпці A–M ідентичні таблиці на сайті)');
   };
 
   const handleImportCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -711,55 +730,109 @@ export const AdminProductsTab = () => {
           ? /;(?=(?:[^"]*"[^"]*")*[^"]*$)/
           : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/;
 
+      const parseRow = (line: string) =>
+        line.split(splitRegex).map((c) => c.replace(/^"|"$/g, '').replace(/""/g, '"').trim());
+
+      const headers = parseRow(lines[0]).map((h) => h.toLowerCase());
+      const findCol = (...candidates: string[]) =>
+        headers.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
+
+      const colIdx = {
+        id: findCol('id'),
+        name: findCol('модель', 'name'),
+        category: findCol('категорія', 'category'),
+        cost: findCol('собів', 'cost_usd', 'cost'),
+        price: findCol('опт', 'price_usd', 'price'),
+        inStock: findCol('є/ні', 'instock'),
+        lastName: findCol('колодка', 'lastname'),
+        sizes: findCol('розміри', 'sizes'),
+        season: findCol('сезон', 'season'),
+        material: findCol('матеріал', 'material'),
+        color: findCol('колір', 'color'),
+        lining: findCol('підкладка', 'lining'),
+        badge: findCol('бейдж', 'badge'),
+      };
+
+      const getVal = (cols: string[], idx: number): string | undefined =>
+        idx >= 0 && idx < cols.length ? cols[idx] : undefined;
+
       let batch = writeBatch(db);
       let opsInBatch = 0;
       let updated = 0;
 
       for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(splitRegex).map((c) => c.replace(/^"|"$/g, '').trim());
-        const [
-          idOrEmpty,
-          name,
-          category,
-          priceStr,
-          stockStr,
-          badgeStr,
-          seasonStr,
-          materialStr,
-          colorStr,
-          liningStr,
-        ] = cols;
+        const cols = parseRow(lines[i]);
+        const idOrEmpty = getVal(cols, colIdx.id) || '';
+        const name = getVal(cols, colIdx.name) || '';
         const match =
-          products.find((p) => p.id === idOrEmpty) ||
-          products.find((p) => p.name.toLowerCase() === (name || '').toLowerCase());
+          (idOrEmpty && products.find((p) => p.id === idOrEmpty)) ||
+          (name && products.find((p) => p.name.toLowerCase() === name.toLowerCase()));
         if (!match) continue;
 
-        const price = Number((priceStr || '').replace(',', '.'));
-        const inStock = stockStr !== '0' && stockStr?.toLowerCase() !== 'false';
-        const badge = (['none', 'new', 'hit', 'sale', 'low'].includes(badgeStr)
-          ? badgeStr
-          : match.badge || 'none') as ProductBadge;
+        const category = getVal(cols, colIdx.category);
+        const costStr = getVal(cols, colIdx.cost);
+        const priceStr = getVal(cols, colIdx.price);
+        const stockStr = getVal(cols, colIdx.inStock);
+        const lastNameStr = getVal(cols, colIdx.lastName);
+        const sizesStr = getVal(cols, colIdx.sizes);
+        const seasonStr = getVal(cols, colIdx.season);
+        const materialStr = getVal(cols, colIdx.material);
+        const colorStr = getVal(cols, colIdx.color);
+        const liningStr = getVal(cols, colIdx.lining);
+        const badgeStr = getVal(cols, colIdx.badge);
 
-        batch.update(doc(db, 'products', match.id), {
-          ...(category ? { category } : {}),
-          inStock,
-          badge,
-          ...(seasonStr !== undefined ? { season: seasonStr } : {}),
-          ...(materialStr !== undefined ? { material: materialStr } : {}),
-          ...(colorStr !== undefined ? { color: colorStr } : {}),
-          ...(liningStr !== undefined ? { lining: liningStr } : {}),
-        });
-        opsInBatch += 1;
-        if (!isNaN(price) && price >= 0) {
-          batch.set(
-            doc(db, 'product_prices', match.id),
-            { price, updatedAt: Timestamp.now() },
-            { merge: true }
-          );
+        const updatePayload: Record<string, unknown> = {};
+        if (category) updatePayload.category = category;
+        if (stockStr !== undefined && stockStr !== '') {
+          updatePayload.inStock = stockStr !== '0' && stockStr.toLowerCase() !== 'false';
+        }
+        if (badgeStr && ['none', 'new', 'hit', 'sale', 'low'].includes(badgeStr)) {
+          updatePayload.badge = badgeStr as ProductBadge;
+        }
+        if (lastNameStr !== undefined) updatePayload.lastName = lastNameStr;
+        if (sizesStr !== undefined && sizesStr !== '') {
+          const parsedSizes = sizesStr
+            .split(/[\s,;]+/)
+            .map((s) => s.trim())
+            .filter((s) => /^\d{2}$/.test(s));
+          if (parsedSizes.length > 0) updatePayload.sizes = parsedSizes;
+        }
+        if (seasonStr !== undefined) updatePayload.season = seasonStr;
+        if (materialStr !== undefined) updatePayload.material = materialStr;
+        if (colorStr !== undefined) updatePayload.color = colorStr;
+        if (liningStr !== undefined) updatePayload.lining = liningStr;
+
+        if (Object.keys(updatePayload).length > 0) {
+          batch.update(doc(db, 'products', match.id), updatePayload);
           opsInBatch += 1;
         }
+
+        if (priceStr !== undefined && priceStr !== '') {
+          const price = Number(priceStr.replace(',', '.'));
+          if (!isNaN(price) && price >= 0) {
+            batch.set(
+              doc(db, 'product_prices', match.id),
+              { price, updatedAt: Timestamp.now() },
+              { merge: true }
+            );
+            opsInBatch += 1;
+          }
+        }
+
+        if (costStr !== undefined && costStr !== '') {
+          const costPrice = Number(costStr.replace(',', '.'));
+          if (!isNaN(costPrice) && costPrice >= 0) {
+            batch.set(
+              doc(db, 'product_costs', match.id),
+              { costPrice, updatedAt: Timestamp.now() },
+              { merge: true }
+            );
+            opsInBatch += 1;
+          }
+        }
+
         updated += 1;
-        if (opsInBatch >= 400) {
+        if (opsInBatch >= 380) {
           await batch.commit();
           batch = writeBatch(db);
           opsInBatch = 0;
