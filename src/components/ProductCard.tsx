@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Lock, Pencil, ArrowDownToLine, Eye, EyeOff, Flame } from 'lucide-react';
@@ -18,7 +18,10 @@ export const ProductCard: React.FC<{
   const { formatUAH } = useCurrency();
   const { canViewPrices, isAdmin, vipDiscount } = useAuth();
   const [hovered, setHovered] = useState(false);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [busyAction, setBusyAction] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipedRef = useRef(false);
 
   const handleQuickToggleStock = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -71,8 +74,43 @@ export const ProductCard: React.FC<{
     }
   };
 
-  const hasSecondImage = product.images.length > 1;
-  const activeImg = hovered && hasSecondImage ? product.images[1] : product.images[0];
+  const hasMultipleImages = product.images.length > 1;
+  const safeActiveIdx = activeImgIdx < product.images.length ? activeImgIdx : 0;
+  const displayIdx = hovered && safeActiveIdx === 0 && hasMultipleImages ? 1 : safeActiveIdx;
+  const activeImg = product.images[displayIdx] || product.images[0];
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (!hasMultipleImages || e.touches.length !== 1) return;
+    swipedRef.current = false;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!hasMultipleImages || !touchStartRef.current || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+
+    if (Math.abs(dx) >= 35 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      swipedRef.current = true;
+      setActiveImgIdx((prev) =>
+        dx < 0
+          ? (prev + 1) % product.images.length
+          : (prev - 1 + product.images.length) % product.images.length
+      );
+    }
+  };
+
+  const handleCardClick = () => {
+    if (swipedRef.current) {
+      swipedRef.current = false;
+      return;
+    }
+    onOpen(product);
+  };
   const badge =
     product.badge && product.badge !== 'none' ? PRODUCT_BADGE_META[product.badge] : null;
   const effectivePrice = getEffectivePrice(product.price, vipDiscount);
@@ -90,11 +128,15 @@ export const ProductCard: React.FC<{
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       className="group cursor-pointer bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200/80 hover:border-zinc-900/25 hover:shadow-xl hover:shadow-zinc-900/5 transition-all duration-200 flex flex-col h-full"
-      onClick={() => onOpen(product)}
+      onClick={handleCardClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="w-full aspect-square overflow-hidden bg-white relative flex items-center justify-center">
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="w-full aspect-square overflow-hidden bg-white relative flex items-center justify-center touch-pan-y"
+      >
         {activeImg && (
           <img
             src={activeImg}
@@ -211,17 +253,21 @@ export const ProductCard: React.FC<{
         {/* Photo count indicator */}
         {product.images.length > 1 && (
           <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex gap-1 bg-black/45 backdrop-blur-sm ring-1 ring-white/20 px-2 py-1 rounded-full">
-            {product.images.slice(0, 5).map((_, idx) => (
-              <span
-                key={idx}
-                className={cn(
-                  'w-1.5 h-1.5 rounded-full transition-all duration-200',
-                  (hovered && idx === 1) || (!hovered && idx === 0)
-                    ? 'bg-white w-3'
-                    : 'bg-white/60'
-                )}
-              />
-            ))}
+            {product.images.slice(0, 6).map((_, idx) => {
+              const dotActive =
+                product.images.length <= 6
+                  ? displayIdx === idx
+                  : Math.min(5, displayIdx) === idx;
+              return (
+                <span
+                  key={idx}
+                  className={cn(
+                    'w-1.5 h-1.5 rounded-full transition-all duration-200',
+                    dotActive ? 'bg-white w-3' : 'bg-white/60'
+                  )}
+                />
+              );
+            })}
           </div>
         )}
 
