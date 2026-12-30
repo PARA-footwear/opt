@@ -13,6 +13,7 @@ export interface Product {
   inStock: boolean;
   sizes: string[];
   sizeChart?: Record<string, string>; // e.g. { "40": "26,5 см", "41": "27 см" }
+  lastName?: string; // Shoe last preset name, e.g. "Taimer", "Grin", "Missouri"
   images: string[];
   description?: string;
   badge?: ProductBadge;

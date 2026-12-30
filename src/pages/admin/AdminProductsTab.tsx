@@ -65,6 +65,11 @@ import {
 } from '../../types';
 import { useCurrency } from '../../context/SettingsContext';
 import { compressImageToWebp } from '../../lib/imageUtils';
+import {
+  SHOE_LAST_PRESETS,
+  findLastPreset,
+  lastPresetToSizeChart,
+} from '../../lib/lastPresets';
 import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
 import { ExcelBulkImportModal } from './ExcelBulkImportModal';
 
@@ -130,6 +135,8 @@ const initialFormState: Partial<Product> = {
   category: CATEGORIES[0],
   price: 0,
   sizes: [],
+  sizeChart: {},
+  lastName: '',
   images: [],
   inStock: true,
   description: '',
@@ -183,6 +190,7 @@ export const AdminProductsTab = () => {
               sizes: Array.isArray(data.sizes) ? data.sizes : [],
               sizeChart:
                 data.sizeChart && typeof data.sizeChart === 'object' ? data.sizeChart : undefined,
+              lastName: data.lastName || '',
               images: Array.isArray(data.images) ? data.images : [],
               description: data.description || '',
               badge: (data.badge as ProductBadge) || 'none',
@@ -315,6 +323,8 @@ export const AdminProductsTab = () => {
       category: product.category,
       price: product.price ?? 0,
       sizes: product.sizes,
+      sizeChart: product.sizeChart ? { ...product.sizeChart } : {},
+      lastName: product.lastName || '',
       images: product.images,
       inStock: product.inStock,
       description: product.description || '',
@@ -335,6 +345,8 @@ export const AdminProductsTab = () => {
       category: product.category,
       price: product.price ?? 0,
       sizes: [...product.sizes],
+      sizeChart: product.sizeChart ? { ...product.sizeChart } : {},
+      lastName: product.lastName || '',
       images: [],
       inStock: product.inStock,
       description: product.description || '',
@@ -416,10 +428,17 @@ export const AdminProductsTab = () => {
 
     const toastId = toast.loading(editingId ? 'Оновлення товару...' : 'Додавання товару...');
     try {
-      const publicData = {
+      const cleanSizeChart: Record<string, string> = {};
+      for (const sz of newProduct.sizes || []) {
+        const val = (newProduct.sizeChart?.[sz] || '').trim();
+        if (val) cleanSizeChart[sz] = val;
+      }
+      const publicData: Record<string, unknown> = {
         name: (newProduct.name || '').trim(),
         category: newProduct.category || CATEGORIES[0],
         sizes: newProduct.sizes || [],
+        sizeChart: cleanSizeChart,
+        lastName: newProduct.lastName || '',
         images: newProduct.images || [],
         inStock: newProduct.inStock !== false,
         description: (newProduct.description || '').trim(),
@@ -467,6 +486,20 @@ export const AdminProductsTab = () => {
     }
   };
 
+  const applyLastPresetToForm = (lastId: string) => {
+    const preset = findLastPreset(lastId);
+    if (!preset) {
+      setNewProduct((prev) => ({ ...prev, lastName: '' }));
+      return;
+    }
+    setNewProduct((prev) => ({
+      ...prev,
+      lastName: preset.name,
+      sizes: [...preset.sizes],
+      sizeChart: lastPresetToSizeChart(preset),
+    }));
+  };
+
   const enterBulkMode = () => {
     const drafts: Record<string, BulkDraft> = {};
     products.forEach((p) => {
@@ -477,6 +510,8 @@ export const AdminProductsTab = () => {
         inStock: p.inStock,
         badge: p.badge || 'none',
         sizes: p.sizes || [],
+        sizeChart: p.sizeChart ? { ...p.sizeChart } : {},
+        lastName: p.lastName || '',
         season: p.season || '',
         material: p.material || '',
         color: p.color || '',
@@ -509,12 +544,16 @@ export const AdminProductsTab = () => {
         const sizesChanged =
           (p.sizes || []).length !== (d.sizes || []).length ||
           [...(p.sizes || [])].sort().join(',') !== [...(d.sizes || [])].sort().join(',');
+        const chartChanged =
+          JSON.stringify(p.sizeChart || {}) !== JSON.stringify(d.sizeChart || {});
         const metaChanged =
           p.name !== d.name.trim() ||
           p.category !== d.category ||
           p.inStock !== d.inStock ||
           (p.badge || 'none') !== d.badge ||
           sizesChanged ||
+          chartChanged ||
+          (p.lastName || '') !== (d.lastName || '') ||
           (p.season || '') !== (d.season || '') ||
           (p.material || '') !== (d.material || '') ||
           (p.color || '') !== (d.color || '') ||
@@ -527,6 +566,8 @@ export const AdminProductsTab = () => {
             inStock: d.inStock,
             badge: d.badge,
             sizes: d.sizes,
+            sizeChart: d.sizeChart || {},
+            lastName: d.lastName || '',
             season: d.season || '',
             material: d.material || '',
             color: d.color || '',
@@ -923,7 +964,26 @@ export const AdminProductsTab = () => {
               </div>
 
               <div className="space-y-2">
-                <div className="flex justify-between items-center">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Колодка (автозаповнення розмірів і см)
+                  </label>
+                  <select
+                    value={newProduct.lastName || ''}
+                    onChange={(e) => applyLastPresetToForm(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-bold"
+                  >
+                    <option value="">Вручну (без шаблону колодки)</option>
+                    {SHOE_LAST_PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.name} ({preset.sizes[0]}–{preset.sizes[preset.sizes.length - 1]})
+                        {preset.modelsHint ? ` — ${preset.modelsHint}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex justify-between items-center pt-1">
                   <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
                     Розміри в наявності
                   </label>
@@ -985,6 +1045,43 @@ export const AdminProductsTab = () => {
                     </button>
                   ))}
                 </div>
+
+                {(newProduct.sizes?.length || 0) > 0 && (
+                  <div className="pt-1.5 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase text-gray-400 tracking-widest block">
+                      Устілка в см (можна правити вручну)
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[...(newProduct.sizes || [])]
+                        .sort((a, b) => Number(a) - Number(b))
+                        .map((sz) => (
+                          <div
+                            key={sz}
+                            className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1"
+                          >
+                            <span className="text-xs font-extrabold text-gray-800 w-6 tabular-nums">
+                              {sz}
+                            </span>
+                            <input
+                              type="text"
+                              value={newProduct.sizeChart?.[sz] || ''}
+                              onChange={(e) =>
+                                setNewProduct((prev) => ({
+                                  ...prev,
+                                  sizeChart: {
+                                    ...(prev.sizeChart || {}),
+                                    [sz]: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder="26,5 см"
+                              className="w-full bg-transparent text-xs font-medium text-gray-800 outline-none tabular-nums"
+                            />
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">

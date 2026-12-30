@@ -12,6 +12,8 @@ import {
   Send,
   MessageCircle,
   Clock,
+  Ruler,
+  ChevronDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
@@ -19,6 +21,7 @@ import type { Product, CartItem } from '../types';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { getEffectivePrice } from '../lib/pricing';
+import { getRecommendedFootCm } from '../lib/lastPresets';
 
 export const ProductModal = ({
   product,
@@ -39,7 +42,16 @@ export const ProductModal = ({
   );
   const [activeImage, setActiveImage] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
+  const [showSizeChart, setShowSizeChart] = useState(false);
   const tapStartPos = useRef({ x: 0, y: 0 });
+
+  const sizeChartRows = product.sizes
+    .map((sz) => {
+      const insole = product.sizeChart?.[sz];
+      const foot = getRecommendedFootCm(insole);
+      return { size: sz, insole: insole || '', foot: foot || '' };
+    })
+    .filter((r) => Boolean(r.insole));
 
   const effectivePrice = getEffectivePrice(product.price, vipDiscount);
   const hasPrice = canViewPrices && typeof effectivePrice === 'number';
@@ -446,6 +458,64 @@ export const ProductModal = ({
                 <p className="text-xs md:text-sm text-gray-500 mt-3 leading-relaxed break-words">
                   {product.description}
                 </p>
+              )}
+
+              {sizeChartRows.length > 0 && (
+                <div className="mt-3 border border-gray-200 rounded-2xl overflow-hidden bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setShowSizeChart((v) => !v)}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-zinc-900 bg-gray-50/80 hover:bg-gray-100/80 transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Ruler className="w-3.5 h-3.5 text-zinc-500" />
+                      <span>Розмірна сітка (устілка / стопа)</span>
+                      {product.lastName && (
+                        <span className="px-2 py-0.5 rounded-md bg-zinc-200/70 text-zinc-700 text-[10px] font-bold">
+                          {product.lastName}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown
+                      className={cn(
+                        'w-4 h-4 text-zinc-500 transition-transform',
+                        showSizeChart && 'rotate-180'
+                      )}
+                    />
+                  </button>
+
+                  {showSizeChart && (
+                    <div className="border-t border-gray-200 overflow-x-auto">
+                      <table className="w-full text-xs border-collapse tabular-nums">
+                        <thead>
+                          <tr className="bg-gray-50 text-[10px] uppercase tracking-wider text-zinc-500 border-b border-gray-100">
+                            <th className="py-2 px-3 text-left font-bold">Розмір</th>
+                            <th className="py-2 px-3 text-center font-bold">Устілка (колодка)</th>
+                            <th className="py-2 px-3 text-right font-bold">Реком. стопа</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {sizeChartRows.map((row) => (
+                            <tr key={row.size} className="hover:bg-gray-50/60">
+                              <td className="py-1.5 px-3 font-extrabold text-zinc-900">
+                                {row.size}
+                              </td>
+                              <td className="py-1.5 px-3 text-center font-semibold text-zinc-800">
+                                {row.insole}
+                              </td>
+                              <td className="py-1.5 px-3 text-right text-zinc-500 font-medium">
+                                {row.foot ? `${row.foot}*` : '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <div className="px-3 py-1.5 bg-gray-50/70 border-t border-gray-100 text-[10px] text-zinc-400">
+                        * Рекомендована довжина стопи = довжина устілки мінус 0,5 см
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 

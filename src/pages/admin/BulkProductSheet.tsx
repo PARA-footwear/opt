@@ -12,6 +12,11 @@ import {
   type Product,
   type ProductBadge,
 } from '../../types';
+import {
+  SHOE_LAST_PRESETS,
+  findLastPreset,
+  lastPresetToSizeChart,
+} from '../../lib/lastPresets';
 
 export interface BulkDraft {
   name: string;
@@ -20,6 +25,8 @@ export interface BulkDraft {
   inStock: boolean;
   badge: ProductBadge;
   sizes: string[];
+  sizeChart: Record<string, string>;
+  lastName: string;
   season: string;
   material: string;
   color: string;
@@ -74,6 +81,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
   const [deletingSelected, setDeletingSelected] = useState(false);
   const [quickFilter, setQuickFilter] = useState<'all' | 'missing_any' | 'missing_price'>('all');
+  const [sizeEditorProduct, setSizeEditorProduct] = useState<Product | null>(null);
   const dragModeRef = useRef<'select' | 'deselect'>('select');
   const priceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -99,6 +107,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       inStock: p.inStock,
       badge: p.badge || 'none',
       sizes: p.sizes || [],
+      sizeChart: p.sizeChart ? { ...p.sizeChart } : {},
+      lastName: p.lastName || '',
       season: p.season || '',
       material: p.material || '',
       color: p.color || '',
@@ -159,6 +169,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
         p.inStock !== d.inStock ||
         (p.badge || 'none') !== d.badge ||
         !sameSizes(p.sizes || [], d.sizes || []) ||
+        JSON.stringify(p.sizeChart || {}) !== JSON.stringify(d.sizeChart || {}) ||
+        (p.lastName || '') !== (d.lastName || '') ||
         (p.season || '') !== (d.season || '') ||
         (p.material || '') !== (d.material || '') ||
         (p.color || '') !== (d.color || '') ||
@@ -346,6 +358,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
         inStock: p.inStock,
         badge: p.badge || 'none',
         sizes: p.sizes || [],
+        sizeChart: p.sizeChart ? { ...p.sizeChart } : {},
+        lastName: p.lastName || '',
         season: p.season || '',
         material: p.material || '',
         color: p.color || '',
@@ -557,6 +571,33 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             </button>
           </div>
 
+          {/* Shoe Last Presets (sets sizes + cm chart in 1 click) */}
+          <select
+            value=""
+            onChange={(e) => {
+              const preset = findLastPreset(e.target.value);
+              if (preset) {
+                applyToSelected(
+                  () => ({
+                    lastName: preset.name,
+                    sizes: [...preset.sizes],
+                    sizeChart: lastPresetToSizeChart(preset),
+                  }),
+                  `Колодка ${preset.name} (${preset.sizes[0]}–${preset.sizes[preset.sizes.length - 1]})`
+                );
+              }
+            }}
+            className="h-8 px-2 bg-zinc-900 text-white border border-zinc-900 rounded-lg text-[11px] font-bold outline-none"
+          >
+            <option value="">Колодка →</option>
+            {SHOE_LAST_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id} className="bg-white text-black">
+                {preset.name} ({preset.sizes[0]}–{preset.sizes[preset.sizes.length - 1]})
+                {preset.modelsHint ? ` • ${preset.modelsHint}` : ''}
+              </option>
+            ))}
+          </select>
+
           {/* Size Presets */}
           <select
             value=""
@@ -712,12 +753,13 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               <th className="border border-gray-300 px-2.5 py-2 text-left min-w-[115px]">B • Категорія</th>
               <th className="border border-gray-300 px-2.5 py-2 text-right w-24">C • Ціна ($)</th>
               <th className="border border-gray-300 px-2 py-2 text-center w-20">D • Є/Ні</th>
-              <th className="border border-gray-300 px-2 py-2 text-center w-24">E • Розміри</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[110px]">F • Сезон</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[130px]">G • Матеріал</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">H • Колір</th>
-              <th className="border border-gray-300 px-2 py-2 text-left min-w-[120px]">I • Підкладка</th>
-              <th className="border border-gray-300 px-2 py-2 text-left w-28">J • Бейдж</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">E • Колодка</th>
+              <th className="border border-gray-300 px-2 py-2 text-center w-24">F • Розміри</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[110px]">G • Сезон</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[130px]">H • Матеріал</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[105px]">I • Колір</th>
+              <th className="border border-gray-300 px-2 py-2 text-left min-w-[120px]">J • Підкладка</th>
+              <th className="border border-gray-300 px-2 py-2 text-left w-28">K • Бейдж</th>
             </tr>
           </thead>
           <tbody>
@@ -729,6 +771,9 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
               const catDirty = p.category !== d.category;
               const stockDirty = p.inStock !== d.inStock;
               const sizesDirty = !sameSizes(p.sizes || [], d.sizes || []);
+              const chartDirty =
+                JSON.stringify(p.sizeChart || {}) !== JSON.stringify(d.sizeChart || {});
+              const lastDirty = (p.lastName || '') !== (d.lastName || '');
               const seasonDirty = (p.season || '') !== (d.season || '');
               const materialDirty = (p.material || '') !== (d.material || '');
               const colorDirty = (p.color || '') !== (d.color || '');
@@ -869,19 +914,52 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     </button>
                   </td>
 
-                  {/* Sizes */}
+                  {/* Shoe Last selector cell */}
+                  <td className={cn('border border-gray-300 p-0', lastDirty && 'bg-amber-50')}>
+                    <select
+                      value={d.lastName}
+                      onChange={(e) => {
+                        const preset = findLastPreset(e.target.value);
+                        if (preset) {
+                          updateRow(p.id, p, {
+                            lastName: preset.name,
+                            sizes: [...preset.sizes],
+                            sizeChart: lastPresetToSizeChart(preset),
+                          });
+                        } else {
+                          updateRow(p.id, p, { lastName: '' });
+                        }
+                      }}
+                      className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-semibold text-gray-800"
+                    >
+                      <option value="">Вручну</option>
+                      {SHOE_LAST_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+
+                  {/* Sizes (click to edit sizes & cm manually) */}
                   <td
                     className={cn(
-                      'border border-gray-300 px-2 text-center text-[11px] font-semibold tabular-nums whitespace-nowrap',
-                      sizesDirty
+                      'border border-gray-300 p-0 text-center text-[11px] font-semibold tabular-nums whitespace-nowrap',
+                      sizesDirty || chartDirty
                         ? 'bg-amber-50 text-gray-700'
                         : sizesMissing
                           ? 'bg-red-100/80 text-red-700'
                           : 'text-gray-700'
                     )}
-                    title={d.sizes.join(', ')}
+                    title="Натисніть, щоб змінити розміри та сантиметри вручну"
                   >
-                    {formatSizesCompact(d.sizes)}
+                    <button
+                      type="button"
+                      onClick={() => setSizeEditorProduct(p)}
+                      className="w-full h-8 px-2 hover:bg-black/5 transition-colors underline decoration-dotted underline-offset-2"
+                    >
+                      {formatSizesCompact(d.sizes)}
+                    </button>
                   </td>
 
                   {/* Season */}
@@ -1002,6 +1080,168 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Inline Sizes & CM Editor Modal for a Row */}
+      {sizeEditorProduct && (() => {
+        const d = getDraft(sizeEditorProduct);
+        return (
+          <div
+            className="fixed inset-0 z-[130] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setSizeEditorProduct(null)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 select-text"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-black text-base text-gray-900">
+                    Розміри та см: {d.name}
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Оберіть колодку або відредагуйте розміри та сантиметри вручну
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSizeEditorProduct(null)}
+                  className="p-1.5 rounded-full hover:bg-gray-100 text-gray-500"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                  Колодка
+                </label>
+                <select
+                  value={d.lastName}
+                  onChange={(e) => {
+                    const preset = findLastPreset(e.target.value);
+                    if (preset) {
+                      updateRow(sizeEditorProduct.id, sizeEditorProduct, {
+                        lastName: preset.name,
+                        sizes: [...preset.sizes],
+                        sizeChart: lastPresetToSizeChart(preset),
+                      });
+                    } else {
+                      updateRow(sizeEditorProduct.id, sizeEditorProduct, { lastName: '' });
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:border-black outline-none text-xs font-bold bg-white"
+                >
+                  <option value="">Вручну</option>
+                  {SHOE_LAST_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name} ({preset.sizes[0]}–{preset.sizes[preset.sizes.length - 1]})
+                      {preset.modelsHint ? ` — ${preset.modelsHint}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase text-gray-400 tracking-widest">
+                    Доступні розміри
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRow(sizeEditorProduct.id, sizeEditorProduct, {
+                          sizes: ['40', '41', '42', '43', '44', '45'],
+                        })
+                      }
+                      className="text-[10px] font-bold text-gray-500 hover:text-black"
+                    >
+                      40–45
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRow(sizeEditorProduct.id, sizeEditorProduct, {
+                          sizes: [...AVAILABLE_SIZES],
+                        })
+                      }
+                      className="text-[10px] font-bold text-gray-500 hover:text-black"
+                    >
+                      39–46
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {AVAILABLE_SIZES.map((sz) => {
+                    const active = d.sizes.includes(sz);
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => {
+                          const next = active
+                            ? d.sizes.filter((s) => s !== sz)
+                            : [...d.sizes, sz].sort((a, b) => Number(a) - Number(b));
+                          updateRow(sizeEditorProduct.id, sizeEditorProduct, { sizes: next });
+                        }}
+                        className={cn(
+                          'py-1.5 rounded-lg border text-xs font-bold tabular-nums',
+                          active
+                            ? 'bg-black text-white border-black'
+                            : 'bg-white text-gray-600 border-gray-200 hover:border-black'
+                        )}
+                      >
+                        {sz}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {d.sizes.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase text-gray-400 tracking-widest block">
+                    Устілка (см)
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
+                    {[...d.sizes]
+                      .sort((a, b) => Number(a) - Number(b))
+                      .map((sz) => (
+                        <div
+                          key={sz}
+                          className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5"
+                        >
+                          <span className="text-xs font-extrabold text-gray-900 w-6 tabular-nums">
+                            {sz}
+                          </span>
+                          <input
+                            type="text"
+                            value={d.sizeChart?.[sz] || ''}
+                            onChange={(e) =>
+                              updateRow(sizeEditorProduct.id, sizeEditorProduct, {
+                                sizeChart: { ...(d.sizeChart || {}), [sz]: e.target.value },
+                              })
+                            }
+                            placeholder="26,5 см"
+                            className="w-full bg-transparent text-xs font-semibold text-gray-800 outline-none tabular-nums"
+                          />
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setSizeEditorProduct(null)}
+                className="w-full py-2.5 rounded-xl bg-black hover:bg-gray-800 text-white text-xs font-bold"
+              >
+                Готово
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

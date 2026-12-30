@@ -107,6 +107,7 @@ export const Catalog = ({
             sizes: Array.isArray(data.sizes) ? data.sizes : [],
             sizeChart:
               data.sizeChart && typeof data.sizeChart === 'object' ? data.sizeChart : undefined,
+            lastName: data.lastName || '',
             images: Array.isArray(data.images) ? data.images : [],
             description: data.description || '',
             badge: (data.badge as ProductBadge) || 'none',
