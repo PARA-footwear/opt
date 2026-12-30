@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  ShoppingCart,
+  ShoppingBag,
   ChevronRight,
   ChevronDown,
   CheckCircle2,
@@ -31,9 +30,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { notifyNewOrder } from '../services/telegram';
-import { calculateVolumeDiscount } from '../lib/pricing';
 import { trackMetaEvent } from '../lib/tracking';
-import { Sparkles } from 'lucide-react';
 
 function generateOrderNumber(): string {
   const now = new Date();
@@ -72,7 +69,6 @@ export const Cart = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<string | null>(null);
 
-  // Auto-fill checkout fields from saved user profile
   useEffect(() => {
     if (!profile) return;
     setFormData((prev) => ({
@@ -86,19 +82,21 @@ export const Cart = ({
 
   if (!canViewPrices) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-24 text-center">
-        <div className="bg-gray-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
-          <Lock className="w-8 h-8 text-gray-500" />
+      <div className="max-w-lg mx-auto px-4 py-24 text-center space-y-5">
+        <div className="w-12 h-12 mx-auto bg-[#F3F3F1] border border-[#E5E5E2] flex items-center justify-center">
+          <Lock className="w-5 h-5 text-[#111111]" strokeWidth={1.5} />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900">Доступ до кошика обмежено</h2>
-        <p className="text-gray-500 mt-2 mb-8">
+        <h2 className="font-display text-2xl font-medium text-[#111111]">
+          Доступ до заявки обмежено
+        </h2>
+        <p className="text-sm text-[#6E6E6B]">
           Оформлення оптових замовлень доступне тільки для схвалених партнерів.
         </p>
         <button
           onClick={() => openAccessModal('register')}
-          className="inline-flex items-center gap-2 bg-black text-white px-8 py-4 rounded-2xl font-bold hover:bg-gray-800 transition-all"
+          className="inline-flex items-center gap-2 bg-[#111111] hover:bg-[#2A2A28] text-white px-7 py-3.5 text-xs uppercase tracking-[0.08em] font-medium transition-colors"
         >
-          Отримати доступ <ChevronRight className="w-4 h-4" />
+          Отримати доступ <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
         </button>
       </div>
     );
@@ -108,10 +106,9 @@ export const Cart = ({
     setExpandedGroups((prev) => ({ ...prev, [productId]: !prev[productId] }));
   };
 
-  const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const subtotal = Number(items.reduce((acc, item) => acc + item.price * item.quantity, 0).toFixed(2));
   const totalQuantity = items.reduce((acc, item) => acc + item.quantity, 0);
-  const volumeInfo = calculateVolumeDiscount(totalQuantity, settings.volumeDiscounts);
-  const total = Math.max(0, Number((subtotal - volumeInfo.totalSavings).toFixed(2)));
+  const total = Math.max(0, subtotal);
   const minPairs = settings.minOrderPairs || 0;
   const belowMinPairs = minPairs > 0 && totalQuantity < minPairs;
 
@@ -159,7 +156,7 @@ export const Cart = ({
         customer: customerPayload,
         items,
         subtotal,
-        volumeDiscountTotal: volumeInfo.totalSavings,
+        volumeDiscountTotal: 0,
         total,
         totalPairs: totalQuantity,
         rateUsed: rate,
@@ -175,14 +172,12 @@ export const Cart = ({
         num_items: totalQuantity,
       });
 
-      // Save delivery info to user profile for faster future orders
       updateDoc(doc(db, 'users', user.uid), {
         displayName: customerPayload.name,
         city: customerPayload.city,
         delivery: customerPayload.delivery,
       }).catch(() => {});
 
-      // Send Telegram notification via secure webhook (if configured)
       notifyNewOrder({
         webhookUrl: settings.telegramWebhookUrl,
         orderNumber,
@@ -208,17 +203,19 @@ export const Cart = ({
 
   if (items.length === 0 && step !== 'success') {
     return (
-      <div className="max-w-xl mx-auto px-4 py-24 text-center">
-        <div className="bg-gray-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
-          <ShoppingCart className="w-8 h-8 text-gray-300" />
+      <div className="max-w-lg mx-auto px-4 py-24 text-center space-y-5">
+        <div className="w-12 h-12 mx-auto bg-[#F3F3F1] border border-[#E5E5E2] flex items-center justify-center">
+          <ShoppingBag className="w-5 h-5 text-[#6E6E6B]" strokeWidth={1.5} />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900">Кошик порожній</h2>
-        <p className="text-gray-500 mt-2 mb-8">Додайте товари з каталогу, щоб зробити замовлення</p>
+        <h2 className="font-display text-2xl font-medium text-[#111111]">Заявка порожня</h2>
+        <p className="text-sm text-[#6E6E6B]">
+          Додайте моделі з каталогу, щоб сформувати оптову заявку.
+        </p>
         <Link
           to="/"
-          className="inline-flex items-center gap-2 bg-black text-white px-8 py-4 rounded-2xl font-bold hover:bg-gray-800 transition-all"
+          className="inline-flex items-center gap-2 bg-[#111111] hover:bg-[#2A2A28] text-white px-7 py-3.5 text-xs uppercase tracking-[0.08em] font-medium transition-colors"
         >
-          До каталогу <ChevronRight className="w-4 h-4" />
+          До каталогу <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
         </Link>
       </div>
     );
@@ -226,31 +223,32 @@ export const Cart = ({
 
   if (step === 'success') {
     return (
-      <div className="max-w-xl mx-auto px-4 py-24 text-center">
-        <motion.div
-          initial={{ scale: 0.5, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          className="bg-green-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6"
-        >
-          <CheckCircle2 className="w-10 h-10 text-green-600" />
-        </motion.div>
-        <h2 className="text-3xl font-bold text-gray-900">Дякуємо за замовлення!</h2>
+      <div className="max-w-lg mx-auto px-4 py-24 text-center space-y-5">
+        <div className="w-12 h-12 mx-auto bg-[#F3F3F1] border border-[#E5E5E2] flex items-center justify-center">
+          <CheckCircle2 className="w-6 h-6 text-[#111111]" strokeWidth={1.5} />
+        </div>
+        <h2 className="font-display text-3xl font-medium text-[#111111]">
+          Заявку надіслано
+        </h2>
         {lastOrderNumber && (
-          <p className="mt-2 text-sm font-bold text-gray-700">Номер замовлення: #{lastOrderNumber}</p>
+          <p className="text-xs uppercase tracking-[0.1em] text-[#111111] font-medium tabular-nums">
+            Номер замовлення: #{lastOrderNumber}
+          </p>
         )}
-        <p className="text-gray-500 mt-3 mb-8 text-base">
-          Ми отримали вашу заявку і скоро зв'яжемося з вами для підтвердження. Ви можете відстежувати статус у розділі «Замовлення».
+        <p className="text-sm text-[#6E6E6B] leading-relaxed">
+          Ми отримали вашу заявку і скоро зв’яжемося з вами для підтвердження. Відстежувати статус
+          можна у розділі «Замовлення».
         </p>
-        <div className="flex flex-wrap justify-center gap-3">
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
           <Link
             to="/orders"
-            className="inline-flex items-center gap-2 bg-gray-100 text-gray-900 px-6 py-4 rounded-2xl font-bold hover:bg-gray-200 transition-all"
+            className="px-6 py-3.5 border border-[#E5E5E2] hover:border-[#111111] text-[#111111] text-xs uppercase tracking-[0.08em] font-medium transition-colors"
           >
             Мої замовлення
           </Link>
           <Link
             to="/"
-            className="inline-flex items-center gap-2 bg-black text-white px-8 py-4 rounded-2xl font-bold hover:bg-gray-800 transition-all"
+            className="px-7 py-3.5 bg-[#111111] hover:bg-[#2A2A28] text-white text-xs uppercase tracking-[0.08em] font-medium transition-colors"
           >
             До каталогу
           </Link>
@@ -259,71 +257,74 @@ export const Cart = ({
     );
   }
 
+  const inputClass =
+    'w-full py-2.5 bg-transparent border-b border-[#D4D4D2] focus:border-[#111111] outline-none text-sm text-[#111111] placeholder:text-[#A1A19D] transition-colors';
+
   return (
-    <div className="max-w-7xl mx-auto px-2 sm:px-4 py-6 md:py-12">
-      <div className="grid lg:grid-cols-3 gap-6 lg:gap-12">
-        <div className="lg:col-span-2 space-y-6">
-          <header>
-            <h1 className="text-3xl font-bold text-gray-900">
-              {step === 'cart' ? 'Ваш кошик' : 'Оформлення замовлення'}
-            </h1>
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div className="grid lg:grid-cols-12 gap-10 lg:gap-14">
+        {/* Left: Selected Models or Checkout Form */}
+        <div className="lg:col-span-8 space-y-6">
+          <header className="flex items-end justify-between border-b border-[#E5E5E2] pb-4">
+            <div>
+              <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E6E6B]">
+                {step === 'cart' ? 'Крок 1 / 2' : 'Крок 2 / 2'}
+              </span>
+              <h1 className="font-display text-2xl sm:text-3xl font-medium text-[#111111] mt-1">
+                {step === 'cart' ? 'Оптова заявка' : 'Дані для відправки'}
+              </h1>
+            </div>
+            <span className="text-xs text-[#6E6E6B] tabular-nums">
+              {totalQuantity} пар
+            </span>
           </header>
 
           {step === 'cart' ? (
-            <div className="space-y-4">
-              {Object.entries(groupedItems).map(([productId, group]) => {
-                const groupTotal = group.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-                const totalPairs = group.items.reduce((sum, i) => sum + i.quantity, 0);
-                const isExpanded = expandedGroups[productId];
-                const summary = group.items.map((item) => `${item.size}(${item.quantity})`).join(', ');
+            <div>
+              <div className="divide-y divide-[#E5E5E2] border-b border-[#E5E5E2]">
+                {Object.entries(groupedItems).map(([productId, group]) => {
+                  const groupTotal = group.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+                  const totalPairs = group.items.reduce((sum, i) => sum + i.quantity, 0);
+                  const isExpanded = expandedGroups[productId] ?? true;
+                  const summary = group.items
+                    .map((item) => `${item.size} (${item.quantity})`)
+                    .join(', ');
 
-                return (
-                  <div
-                    key={productId}
-                    className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-sm"
-                  >
-                    <div
-                      onClick={() => toggleGroup(productId)}
-                      className="flex items-center justify-between p-3 md:p-4 bg-gray-50/50 border-b border-gray-100 cursor-pointer hover:bg-gray-100/50 transition-colors gap-2"
-                    >
-                      <div className="flex items-center gap-3 md:gap-4 min-w-0">
-                        <div className="w-12 h-12 md:w-14 md:h-14 bg-gray-50 rounded-xl overflow-hidden shrink-0 border border-gray-100 flex items-center justify-center">
-                          <img
-                            src={group.image}
-                            alt={group.name}
-                            className="max-w-full max-h-full object-contain"
-                            referrerPolicy="no-referrer"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="text-sm md:text-base font-bold text-gray-900 leading-tight truncate">
-                            {group.name}
-                          </h3>
-                          <div className="flex items-center gap-2 mt-1">
-                            <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded-md font-bold whitespace-nowrap">
-                              {totalPairs} {totalPairs === 1 ? 'пара' : totalPairs < 5 ? 'пари' : 'пар'}
-                            </span>
-                            {!isExpanded && (
-                              <p className="text-[10px] md:text-xs text-gray-500 font-medium truncate">
-                                {summary}
-                              </p>
-                            )}
+                  return (
+                    <div key={productId} className="py-5">
+                      <div
+                        onClick={() => toggleGroup(productId)}
+                        className="flex items-center justify-between gap-4 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-16 h-20 bg-[#F3F3F1] overflow-hidden shrink-0 flex items-center justify-center">
+                            <img
+                              src={group.image}
+                              alt={group.name}
+                              className="w-full h-full object-contain p-1.5"
+                              referrerPolicy="no-referrer"
+                            />
                           </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 md:gap-4 shrink-0">
-                        <div className="text-right">
-                          <div className="text-sm md:text-base font-black text-gray-900">
-                            ${groupTotal}
-                          </div>
-                          <div className="text-[10px] text-gray-400 font-medium">
-                            {formatUAH(groupTotal)}
+                          <div className="min-w-0">
+                            <h3 className="font-display text-base font-medium text-[#111111] truncate">
+                              {group.name}
+                            </h3>
+                            <div className="text-xs text-[#6E6E6B] mt-1 tabular-nums truncate">
+                              {totalPairs} пар • {summary}
+                            </div>
                           </div>
                         </div>
 
-                        {isExpanded && (
+                        <div className="flex items-center gap-4 shrink-0">
+                          <div className="text-right tabular-nums">
+                            <div className="text-sm font-medium text-[#111111]">${groupTotal}</div>
+                            <div className="text-[11px] text-[#6E6E6B]">
+                              {formatUAH(groupTotal)}
+                            </div>
+                          </div>
+
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               if (confirmDeleteGroupId === productId) {
@@ -335,80 +336,70 @@ export const Cart = ({
                               }
                             }}
                             className={cn(
-                              'p-2 rounded-xl transition-all flex items-center justify-center',
+                              'p-2 border transition-colors',
                               confirmDeleteGroupId === productId
-                                ? 'bg-red-500 text-white'
-                                : 'bg-red-50 text-red-400 hover:bg-red-100 hover:text-red-500'
+                                ? 'bg-[#111111] border-[#111111] text-white'
+                                : 'border-[#E5E5E2] text-[#6E6E6B] hover:border-[#111111] hover:text-[#111111]'
                             )}
-                            title="Видалити всю модель"
+                            title="Видалити модель"
                           >
                             {confirmDeleteGroupId === productId ? (
-                              <Check className="w-4 h-4" />
+                              <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
                             ) : (
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                             )}
                           </button>
-                        )}
 
-                        <motion.div
-                          animate={{ rotate: isExpanded ? 180 : 0 }}
-                          transition={{ duration: 0.2 }}
-                        >
-                          <ChevronDown className="w-4 h-4 md:w-5 md:h-5 text-gray-400" />
-                        </motion.div>
+                          <ChevronDown
+                            className={cn(
+                              'w-4 h-4 text-[#6E6E6B] transition-transform',
+                              isExpanded && 'rotate-180'
+                            )}
+                            strokeWidth={1.5}
+                          />
+                        </div>
                       </div>
-                    </div>
 
-                    <AnimatePresence>
                       {isExpanded && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.2 }}
-                          className="overflow-hidden"
-                        >
-                          <div className="p-3 grid grid-cols-1 gap-2 bg-white border-t border-gray-50">
-                            {group.items.map((item) => (
-                              <div
-                                key={item.id}
-                                className="flex items-center justify-between bg-gray-50/50 p-3 rounded-2xl border border-gray-100/50 hover:border-gray-200 transition-colors"
-                              >
-                                <div className="flex items-center gap-4 md:gap-10">
-                                  <div className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center shadow-sm">
-                                    <span className="text-sm font-black text-gray-900">
-                                      {item.size}
-                                    </span>
-                                  </div>
+                        <div className="mt-4 pl-0 sm:pl-20 divide-y divide-[#E5E5E2] border-t border-[#E5E5E2]">
+                          {group.items.map((item) => (
+                            <div
+                              key={item.id}
+                              className="py-2.5 flex items-center justify-between gap-4"
+                            >
+                              <div className="flex items-center gap-6">
+                                <span className="text-xs uppercase tracking-[0.06em] text-[#6E6E6B] w-14 tabular-nums">
+                                  р. <strong className="text-[#111111] font-medium">{item.size}</strong>
+                                </span>
 
-                                  <div className="flex items-center border border-gray-200 rounded-xl bg-white h-10 overflow-hidden shadow-sm">
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onUpdateQuantity(item.id, -1);
-                                      }}
-                                      className="px-3 h-full hover:bg-gray-50 transition-colors text-gray-400 hover:text-black"
-                                    >
-                                      <Minus className="w-3.5 h-3.5" />
-                                    </button>
-                                    <span className="w-8 text-center font-bold text-sm text-gray-900">
-                                      {item.quantity}
-                                    </span>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onUpdateQuantity(item.id, 1);
-                                      }}
-                                      className="px-3 h-full hover:bg-gray-50 transition-colors text-gray-400 hover:text-black"
-                                    >
-                                      <Plus className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
+                                <div className="flex items-center border border-[#E5E5E2]">
+                                  <button
+                                    type="button"
+                                    onClick={() => onUpdateQuantity(item.id, -1)}
+                                    className="w-8 h-8 flex items-center justify-center hover:bg-[#F3F3F1] text-[#111111] transition-colors"
+                                  >
+                                    <Minus className="w-3 h-3" strokeWidth={1.5} />
+                                  </button>
+                                  <span className="w-9 text-center text-xs font-medium tabular-nums border-x border-[#E5E5E2] leading-8">
+                                    {item.quantity}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => onUpdateQuantity(item.id, 1)}
+                                    className="w-8 h-8 flex items-center justify-center hover:bg-[#F3F3F1] text-[#111111] transition-colors"
+                                  >
+                                    <Plus className="w-3 h-3" strokeWidth={1.5} />
+                                  </button>
                                 </div>
+                              </div>
 
+                              <div className="flex items-center gap-4">
+                                <span className="text-xs font-medium text-[#111111] tabular-nums">
+                                  ${item.price * item.quantity}
+                                </span>
                                 <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
+                                  type="button"
+                                  onClick={() => {
                                     if (confirmDeleteId === item.id) {
                                       onRemove(item.id);
                                       setConfirmDeleteId(null);
@@ -418,70 +409,66 @@ export const Cart = ({
                                     }
                                   }}
                                   className={cn(
-                                    'p-2 transition-all ml-4 rounded-xl flex items-center justify-center',
+                                    'p-1.5 transition-colors',
                                     confirmDeleteId === item.id
-                                      ? 'bg-red-500 text-white'
-                                      : 'text-gray-300 hover:text-red-500'
+                                      ? 'bg-[#111111] text-white'
+                                      : 'text-[#6E6E6B] hover:text-[#111111]'
                                   )}
                                 >
                                   {confirmDeleteId === item.id ? (
-                                    <Check className="w-5 h-5" />
+                                    <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
                                   ) : (
-                                    <Trash2 className="w-5 h-5" />
+                                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                                   )}
                                 </button>
                               </div>
-                            ))}
-                          </div>
-                        </motion.div>
+                            </div>
+                          ))}
+                        </div>
                       )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
-
-              <div className="flex justify-end">
-                {confirmClear ? (
-                  <div className="flex items-center gap-3 bg-red-50 px-4 py-2 rounded-2xl border border-red-100">
-                    <span className="text-xs font-bold text-red-600">Очистити кошик?</span>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => {
-                          onClear();
-                          setConfirmClear(false);
-                        }}
-                        className="bg-red-500 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase hover:bg-red-600 transition-colors"
-                      >
-                        Так
-                      </button>
-                      <button
-                        onClick={() => setConfirmClear(false)}
-                        className="bg-white text-gray-400 px-3 py-1 rounded-lg text-[10px] font-black uppercase border border-gray-200 hover:text-black transition-colors"
-                      >
-                        Ні
-                      </button>
                     </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-end pt-4">
+                {confirmClear ? (
+                  <div className="flex items-center gap-3 border border-[#E5E5E2] bg-[#F3F3F1] px-4 py-2">
+                    <span className="text-xs text-[#111111]">Очистити всю заявку?</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClear();
+                        setConfirmClear(false);
+                      }}
+                      className="px-3 py-1 bg-[#111111] text-white text-[11px] uppercase tracking-[0.06em]"
+                    >
+                      Так
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClear(false)}
+                      className="px-3 py-1 border border-[#E5E5E2] bg-white text-[#6E6E6B] text-[11px] uppercase tracking-[0.06em]"
+                    >
+                      Ні
+                    </button>
                   </div>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => setConfirmClear(true)}
-                    className="flex items-center gap-2 text-gray-400 hover:text-red-500 text-sm font-medium transition-colors"
+                    className="text-xs text-[#6E6E6B] hover:text-[#111111] underline underline-offset-4 transition-colors"
                   >
-                    <Trash2 className="w-4 h-4" />
-                    Очистити кошик
+                    Очистити заявку
                   </button>
                 )}
               </div>
             </div>
           ) : (
-            <form
-              id="checkout-form"
-              onSubmit={handleSubmit}
-              className="space-y-5 bg-white p-6 md:p-8 border border-gray-100 rounded-3xl"
-            >
-              <div className="grid md:grid-cols-2 gap-5">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase text-gray-400 tracking-widest">
+            <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6 pt-2">
+              <div className="grid sm:grid-cols-2 gap-6">
+                <div className="space-y-1">
+                  <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
                     Ім'я та Прізвище *
                   </label>
                   <input
@@ -490,11 +477,11 @@ export const Cart = ({
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="Іван Іванов"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none transition-all"
+                    className={inputClass}
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase text-gray-400 tracking-widest">
+                <div className="space-y-1">
+                  <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
                     Телефон *
                   </label>
                   <input
@@ -507,14 +494,14 @@ export const Cart = ({
                       setFormData({ ...formData, phone: formatUaPhoneInput(e.target.value) })
                     }
                     placeholder="+380 (67) 123-45-67"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none transition-all"
+                    className={cn(inputClass, 'tabular-nums')}
                   />
                 </div>
               </div>
 
-              <div className="grid md:grid-cols-2 gap-5">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase text-gray-400 tracking-widest">
+              <div className="grid sm:grid-cols-2 gap-6">
+                <div className="space-y-1">
+                  <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
                     Місто *
                   </label>
                   <input
@@ -523,11 +510,11 @@ export const Cart = ({
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     placeholder="Київ"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none transition-all"
+                    className={inputClass}
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase text-gray-400 tracking-widest">
+                <div className="space-y-1">
+                  <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
                     Відділення пошти *
                   </label>
                   <input
@@ -536,142 +523,107 @@ export const Cart = ({
                     value={formData.delivery}
                     onChange={(e) => setFormData({ ...formData, delivery: e.target.value })}
                     placeholder="Нова Пошта №5"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none transition-all"
+                    className={inputClass}
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase text-gray-400 tracking-widest">
-                  Коментар до замовлення (необов'язково)
+              <div className="space-y-1">
+                <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
+                  Коментар (необов'язково)
                 </label>
                 <textarea
                   value={formData.comment}
                   onChange={(e) => setFormData({ ...formData, comment: e.target.value })}
                   placeholder="Побажання по відправці, оплаті тощо..."
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none transition-all min-h-[84px] resize-none text-sm"
+                  className={cn(inputClass, 'min-h-[76px] resize-none')}
                 />
               </div>
             </form>
           )}
         </div>
 
-        <div className="space-y-6">
-          <div className="bg-zinc-950 text-white p-7 rounded-3xl sticky top-24 shadow-xl shadow-zinc-950/15">
-            <h2 className="text-xl font-black mb-5">Підсумок</h2>
+        {/* Right: Order Summary */}
+        <aside className="lg:col-span-4">
+          <div className="bg-[#F3F3F1] border border-[#E5E5E2] p-6 sm:p-7 sticky top-24 space-y-6">
+            <h2 className="font-display text-lg font-medium text-[#111111] uppercase tracking-[0.04em]">
+              Підсумок
+            </h2>
 
-            {/* Volume Discount Progress Bar */}
-            {(volumeInfo.activeTier || volumeInfo.nextTier) && (
-              <div className="mb-5 p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="inline-flex items-center gap-1.5 text-emerald-300">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {volumeInfo.activeTier
-                      ? `Оптова знижка -$${volumeInfo.discountPerPair}/пара`
-                      : 'Знижка за обсяг'}
-                  </span>
-                  {volumeInfo.nextTier && (
-                    <span className="text-zinc-400">
-                      {totalQuantity}/{volumeInfo.nextTier.minPairs} пар
-                    </span>
-                  )}
-                </div>
-                <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-400 rounded-full transition-all duration-300"
-                    style={{ width: `${volumeInfo.progressPercent}%` }}
-                  />
-                </div>
-                <p className="text-[11px] text-zinc-300">
-                  {volumeInfo.nextTier ? (
-                    <>
-                      Додайте ще <strong>{volumeInfo.pairsToNext} пар</strong> для знижки{' '}
-                      <strong className="text-emerald-300">
-                        -${volumeInfo.nextTier.discountPerPair}/пара
-                      </strong>
-                    </>
-                  ) : (
-                    <span className="text-emerald-300 font-semibold">
-                      Максимальна знижка активна! Ви економите ${volumeInfo.totalSavings}
-                    </span>
-                  )}
-                </p>
-              </div>
-            )}
-
-            <div className="space-y-3.5 mb-6">
-              <div className="flex justify-between text-gray-400 text-sm">
+            <div className="space-y-3 text-xs tabular-nums">
+              <div className="flex justify-between text-[#6E6E6B]">
                 <span>Всього пар</span>
-                <span className="font-bold text-white">{totalQuantity}</span>
+                <span className="text-[#111111] font-medium">{totalQuantity}</span>
               </div>
-              {volumeInfo.totalSavings > 0 && (
-                <>
-                  <div className="flex justify-between text-gray-400 text-sm">
-                    <span>Сума без знижки</span>
-                    <span>${subtotal}</span>
-                  </div>
-                  <div className="flex justify-between text-emerald-400 text-sm font-bold">
-                    <span>Знижка за обсяг</span>
-                    <span>-${volumeInfo.totalSavings}</span>
-                  </div>
-                </>
-              )}
-              <div className="flex justify-between text-gray-400 text-sm">
+              <div className="flex justify-between text-[#6E6E6B]">
                 <span>Курс ($)</span>
-                <span>{rate.toFixed(2)} грн</span>
+                <span className="text-[#111111]">{rate.toFixed(2)} грн</span>
               </div>
-              <div className="flex justify-between text-gray-400 text-sm">
+              <div className="flex justify-between text-[#6E6E6B]">
+                <span>Термін виготовлення</span>
+                <span className="text-[#111111]">1–2 тижні</span>
+              </div>
+              <div className="flex justify-between text-[#6E6E6B]">
                 <span>Доставка</span>
-                <span>За тарифами перевізника</span>
+                <span className="text-[#111111]">За тарифами НП</span>
               </div>
-              <div className="h-px bg-white/10" />
-              <div className="flex justify-between text-xl font-bold">
-                <span>Разом</span>
+              <div className="border-t border-[#E5E5E2] pt-4 flex justify-between items-baseline">
+                <span className="text-xs uppercase tracking-[0.08em] text-[#111111] font-medium">
+                  Разом
+                </span>
                 <div className="text-right">
-                  <div>${total}</div>
-                  <div className="text-xs text-gray-400 font-medium">{formatUAH(total)}</div>
+                  <div className="font-display text-2xl font-medium text-[#111111]">${total}</div>
+                  <div className="text-xs text-[#6E6E6B]">{formatUAH(total)}</div>
                 </div>
               </div>
             </div>
 
             {belowMinPairs && (
-              <div className="mb-4 p-3 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="p-3 bg-white border border-[#111111] text-xs text-[#111111] flex items-start gap-2 tabular-nums">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.5} />
                 <span>
-                  Мінімальне оптове замовлення — <strong>{minPairs} пар</strong>. Додайте ще{' '}
+                  Мінімальне замовлення — <strong>{minPairs} пар</strong>. Додайте ще{' '}
                   {minPairs - totalQuantity} пар.
                 </span>
               </div>
             )}
 
-            {step === 'cart' ? (
-              <button
-                onClick={() => setStep('checkout')}
-                disabled={belowMinPairs}
-                className="w-full bg-white text-black hover:bg-gray-100 py-4 rounded-2xl font-bold transition-all disabled:opacity-40"
-              >
-                Оформити замовлення
-              </button>
-            ) : (
-              <button
-                form="checkout-form"
-                disabled={isSubmitting || belowMinPairs}
-                className="w-full bg-white text-black hover:bg-gray-100 py-4 rounded-2xl font-bold transition-all disabled:opacity-40"
-              >
-                {isSubmitting ? 'Надсилаємо...' : 'Підтвердити замовлення'}
-              </button>
-            )}
+            <div className="space-y-3">
+              {step === 'cart' ? (
+                <button
+                  type="button"
+                  onClick={() => setStep('checkout')}
+                  disabled={belowMinPairs}
+                  className="w-full py-3.5 bg-[#111111] hover:bg-[#2A2A28] text-white text-xs uppercase tracking-[0.08em] font-medium transition-colors disabled:opacity-40"
+                >
+                  Перейти до оформлення
+                </button>
+              ) : (
+                <>
+                  <button
+                    form="checkout-form"
+                    type="submit"
+                    disabled={isSubmitting || belowMinPairs}
+                    className="w-full py-3.5 bg-[#111111] hover:bg-[#2A2A28] text-white text-xs uppercase tracking-[0.08em] font-medium transition-colors disabled:opacity-40"
+                  >
+                    {isSubmitting ? 'Надсилаємо...' : 'Надіслати заявку'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep('cart')}
+                    className="w-full py-2 text-xs text-[#6E6E6B] hover:text-[#111111] transition-colors"
+                  >
+                    Повернутися до позицій
+                  </button>
+                </>
+              )}
 
-            {step === 'checkout' && (
-              <button
-                onClick={() => setStep('cart')}
-                className="w-full mt-4 text-gray-400 hover:text-white text-sm font-medium transition-all"
-              >
-                Повернутися до кошика
-              </button>
-            )}
+              <p className="text-[11px] text-[#6E6E6B] text-center leading-relaxed">
+                Менеджер зв’яжеться з вами для підтвердження протягом робочого дня.
+              </p>
+            </div>
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   );

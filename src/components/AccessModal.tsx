@@ -2,17 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
-  Lock,
-  Phone,
-  Mail,
-  KeyRound,
-  User,
-  MapPin,
-  Store,
   Clock,
   CheckCircle2,
-  Send,
-  MessageCircle,
   ShieldAlert,
   ArrowLeft,
 } from 'lucide-react';
@@ -23,10 +14,7 @@ import { useSettings } from '../context/SettingsContext';
 import {
   db,
   doc,
-  getDoc,
   setDoc,
-  updateDoc,
-  increment,
   Timestamp,
   normalizePhone,
   isValidPhone,
@@ -37,21 +25,9 @@ import {
   signInWithGoogle,
   logout,
 } from '../firebase';
-import type { InviteCode, UserProfile } from '../types';
+import type { UserProfile } from '../types';
 import { notifyAccessRequest } from '../services/telegram';
 import { getStoredUtm, trackMetaEvent } from '../lib/tracking';
-
-async function validateInviteCode(rawCode: string): Promise<InviteCode | null> {
-  const code = rawCode.trim().toUpperCase();
-  if (code.length < 4) return null;
-  const snap = await getDoc(doc(db, 'invites', code));
-  if (!snap.exists()) return null;
-  const data = snap.data() as InviteCode;
-  if (!data.active) return null;
-  if (data.maxUses > 0 && data.usedCount >= data.maxUses) return null;
-  if (data.expiresAt && data.expiresAt.toMillis() <= Date.now()) return null;
-  return { ...data, code };
-}
 
 export const AccessModal = () => {
   const {
@@ -62,7 +38,6 @@ export const AccessModal = () => {
     isAccessExpired,
     accessModalOpen,
     accessModalTab,
-    prefillInviteCode,
     closeAccessModal,
   } = useAuth();
   const { settings, getTelegramUrl, getViberUrl } = useSettings();
@@ -78,14 +53,13 @@ export const AccessModal = () => {
   const [resetEmail, setResetEmail] = useState('');
   const [resetSent, setResetSent] = useState(false);
 
-  // Register / Request Access form
+  // Register form
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regCity, setRegCity] = useState('');
   const [regBusiness, setRegBusiness] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
 
   useEffect(() => {
     setTab(accessModalTab);
@@ -94,13 +68,6 @@ export const AccessModal = () => {
     setFormError(null);
   }, [accessModalTab, accessModalOpen]);
 
-  useEffect(() => {
-    if (prefillInviteCode) {
-      setInviteCode(prefillInviteCode);
-    }
-  }, [prefillInviteCode]);
-
-  // Auto-close modal if user just got approved while modal was open
   useEffect(() => {
     if (accessModalOpen && canViewPrices) {
       closeAccessModal();
@@ -141,8 +108,6 @@ export const AccessModal = () => {
         setFormError('Невірний Email/телефон або пароль');
       } else if (err.code === 'auth/too-many-requests') {
         setFormError('Забагато невдалих спроб. Зачекайте кілька хвилин або скиньте пароль.');
-      } else if (err.code === 'auth/operation-not-allowed') {
-        setFormError('Вхід за паролем ще не увімкнено в Firebase Console');
       } else {
         setFormError(`Помилка входу (${err.code || 'unknown'}). Спробуйте ще раз.`);
       }
@@ -203,27 +168,9 @@ export const AccessModal = () => {
 
     setSubmitting(true);
     try {
-      let validInvite: InviteCode | null = null;
-      const trimmedInvite = inviteCode.trim().toUpperCase();
-      if (trimmedInvite) {
-        validInvite = await validateInviteCode(trimmedInvite);
-        if (!validInvite) {
-          setFormError('Інвайт-код недійсний або термін його дії вичерпано');
-          setSubmitting(false);
-          return;
-        }
-      }
-
       const cred = await registerWithEmailAndPassword(cleanEmail, regPassword);
       const normalized = normalizePhone(regPhone);
       const displayPhone = `+${normalized}`;
-
-      let accessExpiresAt: Timestamp | null = null;
-      if (validInvite && validInvite.accessDurationHours > 0) {
-        accessExpiresAt = Timestamp.fromMillis(
-          Date.now() + validInvite.accessDurationHours * 60 * 60 * 1000
-        );
-      }
 
       const utm = getStoredUtm();
       const userProfile: UserProfile = {
@@ -234,9 +181,8 @@ export const AccessModal = () => {
         city: regCity.trim(),
         businessInfo: regBusiness.trim(),
         role: 'client',
-        accessStatus: validInvite ? 'approved' : 'pending',
-        accessExpiresAt,
-        ...(validInvite ? { inviteCodeUsed: validInvite.code } : {}),
+        accessStatus: 'pending',
+        accessExpiresAt: null,
         ...(utm.utmSource ? { utmSource: utm.utmSource } : {}),
         ...(utm.utmCampaign ? { utmCampaign: utm.utmCampaign } : {}),
         createdAt: Timestamp.now(),
@@ -245,33 +191,20 @@ export const AccessModal = () => {
       await setDoc(doc(db, 'users', cred.user.uid), userProfile);
 
       trackMetaEvent('Lead', {
-        content_name: validInvite ? 'Wholesale Invite Activation' : 'Wholesale Access Request',
+        content_name: 'Wholesale Access Request',
         ...(utm.utmSource ? { utm_source: utm.utmSource } : {}),
       });
 
-      if (validInvite) {
-        await updateDoc(doc(db, 'invites', validInvite.code), {
-          usedCount: increment(1),
-        }).catch((err) => console.warn('Could not increment invite count:', err));
-      }
-
-      // Notify manager in Telegram (non-blocking)
       notifyAccessRequest({
         webhookUrl: settings.telegramWebhookUrl,
         name: regName.trim(),
         phone: displayPhone,
         city: regCity.trim(),
         businessInfo: regBusiness.trim(),
-        inviteCode: validInvite?.code,
-        autoApproved: Boolean(validInvite),
+        autoApproved: false,
       }).catch(() => {});
 
-      if (validInvite) {
-        toast.success('Доступ активовано! Оптові ціни вже відкриті.');
-        closeAccessModal();
-      } else {
-        toast.success('Заявку надіслано! Очікуйте дзвінка менеджера.');
-      }
+      toast.success('Заявку надіслано! Очікуйте дзвінка менеджера.');
     } catch (err: any) {
       console.error('Register error:', err);
       if (err.code === 'auth/email-already-in-use') {
@@ -282,8 +215,6 @@ export const AccessModal = () => {
         setFormError('Некоректний формат Email');
       } else if (err.code === 'auth/weak-password') {
         setFormError('Занадто простий пароль — введіть мінімум 6 символів');
-      } else if (err.code === 'auth/operation-not-allowed') {
-        setFormError('Реєстрацію за паролем ще не увімкнено в Firebase Console (Email/Password).');
       } else {
         setFormError(`Не вдалося надіслати заявку (${err.code || err.message || 'error'}).`);
       }
@@ -303,6 +234,9 @@ export const AccessModal = () => {
     }
   };
 
+  const inputClass =
+    'w-full py-2.5 bg-transparent border-b border-[#D4D4D2] focus:border-[#111111] outline-none text-sm text-[#111111] placeholder:text-[#A1A19D] transition-colors';
+
   return (
     <AnimatePresence>
       {accessModalOpen && (
@@ -312,150 +246,134 @@ export const AccessModal = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeAccessModal}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/50"
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 16 }}
-            className="relative bg-white rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto shadow-2xl p-6 sm:p-7"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            className="relative bg-white border border-[#E5E5E2] w-full max-w-md max-h-[92vh] overflow-y-auto p-6 sm:p-8"
           >
             <button
               onClick={closeAccessModal}
-              className="absolute top-4 right-4 p-2 hover:bg-gray-100 rounded-full transition-colors"
+              className="absolute top-5 right-5 p-1.5 text-[#6E6E6B] hover:text-[#111111] transition-colors"
               aria-label="Закрити"
             >
-              <X className="w-5 h-5 text-gray-500" />
+              <X className="w-5 h-5" strokeWidth={1.5} />
             </button>
 
-            {/* Logged in, waiting for approval / expired / revoked */}
             {user && !canViewPrices && !isAdmin ? (
               <div className="space-y-6 pt-2">
-                <div className="text-center space-y-3">
-                  <div
-                    className={cn(
-                      'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center',
-                      isAccessExpired || profile?.accessStatus === 'revoked' || profile?.accessStatus === 'rejected'
-                        ? 'bg-red-50 text-red-600'
-                        : 'bg-amber-50 text-amber-600'
-                    )}
-                  >
-                    {isAccessExpired || profile?.accessStatus === 'revoked' || profile?.accessStatus === 'rejected' ? (
-                      <ShieldAlert className="w-8 h-8" />
+                <div className="space-y-3">
+                  <div className="w-10 h-10 bg-[#F3F3F1] border border-[#E5E5E2] flex items-center justify-center text-[#111111]">
+                    {isAccessExpired ||
+                    profile?.accessStatus === 'revoked' ||
+                    profile?.accessStatus === 'rejected' ? (
+                      <ShieldAlert className="w-5 h-5" strokeWidth={1.5} />
                     ) : (
-                      <Clock className="w-8 h-8" />
+                      <Clock className="w-5 h-5" strokeWidth={1.5} />
                     )}
                   </div>
 
-                  <h2 className="text-2xl font-bold text-gray-900">
+                  <h2 className="font-display text-2xl font-medium text-[#111111]">
                     {isAccessExpired
                       ? 'Тимчасовий доступ завершився'
                       : profile?.accessStatus === 'revoked'
-                      ? 'Доступ тимчасово закрито'
-                      : profile?.accessStatus === 'rejected'
-                      ? 'Заявку не підтверджено'
-                      : 'Заявку на доступ прийнято!'}
+                        ? 'Доступ тимчасово закрито'
+                        : profile?.accessStatus === 'rejected'
+                          ? 'Заявку не підтверджено'
+                          : 'Заявку на доступ прийнято'}
                   </h2>
 
-                  <p className="text-sm text-gray-500 leading-relaxed">
+                  <p className="text-xs text-[#6E6E6B] leading-relaxed">
                     {isAccessExpired
-                      ? 'Термін дії гостьового прайсу закінчився. Напишіть менеджеру, щоб отримати постійний доступ оптового партнера.'
+                      ? 'Термін дії доступу закінчився. Зв’яжіться з менеджером для продовження.'
                       : profile?.accessStatus === 'revoked' || profile?.accessStatus === 'rejected'
-                      ? 'Зв’яжіться з менеджером, якщо вважаєте, що сталася помилка або хочете уточнити умови опту.'
-                      : 'Наш менеджер зателефонує вам найближчим часом для підтвердження та відкриє доступ до оптових цін.'}
+                        ? 'Зв’яжіться з менеджером, якщо хочете уточнити умови співпраці.'
+                        : 'Наш менеджер зателефонує вам найближчим часом для підтвердження та відкриє оптові ціни.'}
                   </p>
 
                   {profile?.phone && (
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 rounded-xl text-xs font-bold text-gray-700">
-                      <Phone className="w-3.5 h-3.5" />
+                    <div className="text-xs font-medium text-[#111111] tabular-nums pt-1">
                       {profile.phone}
                     </div>
                   )}
                 </div>
 
-                {/* Quick contact buttons */}
-                <div className="space-y-2.5">
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 text-center">
-                    Потрібен доступ швидше? Напишіть нам
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {tgUrl ? (
-                      <a
-                        href={tgUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#229ED9] hover:bg-[#1b8cc2] text-white font-bold text-sm transition-colors"
-                      >
-                        <Send className="w-4 h-4" />
-                        Telegram
-                      </a>
-                    ) : null}
-                    {viberUrl ? (
-                      <a
-                        href={viberUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#7360F2] hover:bg-[#5e4ce0] text-white font-bold text-sm transition-colors"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        Viber
-                      </a>
-                    ) : null}
-                  </div>
-                  {!tgUrl && !viberUrl && settings.managerPhone && (
-                    <a
-                      href={`tel:${settings.managerPhone}`}
-                      className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-black text-white font-bold text-sm hover:bg-gray-800 transition-colors"
-                    >
-                      <Phone className="w-4 h-4" />
-                      {settings.managerPhone}
-                    </a>
-                  )}
-                  {!tgUrl && !viberUrl && !settings.managerPhone && (
-                    <p className="text-xs text-center text-gray-400">
-                      Очікуйте повідомлення від менеджера на ваш номер.
+                {(tgUrl || viberUrl || settings.managerPhone) && (
+                  <div className="border-t border-[#E5E5E2] pt-4 space-y-2.5">
+                    <p className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
+                      Зв’язок з менеджером
                     </p>
-                  )}
-                </div>
+                    <div className="flex flex-wrap gap-2">
+                      {tgUrl && (
+                        <a
+                          href={tgUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 text-center py-2.5 px-4 bg-[#111111] hover:bg-[#2A2A28] text-white text-xs uppercase tracking-[0.08em] font-medium transition-colors"
+                        >
+                          Telegram
+                        </a>
+                      )}
+                      {viberUrl && (
+                        <a
+                          href={viberUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 text-center py-2.5 px-4 border border-[#111111] hover:bg-[#F3F3F1] text-[#111111] text-xs uppercase tracking-[0.08em] font-medium transition-colors"
+                        >
+                          Viber
+                        </a>
+                      )}
+                      {!tgUrl && !viberUrl && settings.managerPhone && (
+                        <a
+                          href={`tel:${settings.managerPhone}`}
+                          className="w-full text-center py-2.5 px-4 bg-[#111111] text-white text-xs uppercase tracking-[0.08em] font-medium tabular-nums"
+                        >
+                          {settings.managerPhone}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
 
-                <div className="pt-2 flex items-center justify-between text-xs">
+                <div className="border-t border-[#E5E5E2] pt-4 flex items-center justify-between text-xs">
                   <button
                     onClick={closeAccessModal}
-                    className="text-gray-500 hover:text-black font-medium"
+                    className="text-[#6E6E6B] hover:text-[#111111] transition-colors"
                   >
-                    Продовжити перегляд каталогу
+                    Продовжити перегляд
                   </button>
                   <button
                     onClick={() => logout()}
-                    className="text-red-500 hover:text-red-700 font-bold"
+                    className="text-[#111111] underline underline-offset-4 hover:text-[#6E6E6B] transition-colors"
                   >
-                    Вийти з акаунта
+                    Вийти
                   </button>
                 </div>
               </div>
             ) : (
-              /* Guest: Register / Login tabs */
-              <div className="space-y-5">
+              <div className="space-y-6">
                 <div className="space-y-1.5 pr-8">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-gray-100 rounded-lg text-[10px] font-bold uppercase tracking-widest text-gray-600">
-                    <Lock className="w-3 h-3" />
+                  <div className="text-[10px] uppercase tracking-[0.12em] text-[#6E6E6B]">
                     B2B Оптовий портал
                   </div>
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    {tab === 'login' ? 'Вхід для партнерів' : 'Отримати оптові ціни'}
+                  <h2 className="font-display text-2xl font-medium text-[#111111]">
+                    {tab === 'login' ? 'Вхід для партнерів' : 'Заявка на оптовий доступ'}
                   </h2>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-[#6E6E6B] leading-relaxed">
                     {tab === 'login'
                       ? forgotMode
-                        ? 'Введіть ваш Email — ми надішлемо посилання для створення нового пароля'
+                        ? 'Введіть Email — надішлемо посилання для створення нового пароля'
                         : 'Увійдіть за Email (або телефоном) та паролем'
-                      : 'Залиште заявку — наш менеджер зателефонує вам та відкриє доступ до цін'}
+                      : 'Залиште контакти — менеджер зателефонує та відкриє оптові ціни'}
                   </p>
                 </div>
 
-                {/* Tab switcher */}
-                <div className="grid grid-cols-2 bg-gray-100 p-1 rounded-xl">
+                {/* Minimalist Tab Switcher */}
+                <div className="grid grid-cols-2 border-b border-[#E5E5E2]">
                   <button
                     type="button"
                     onClick={() => {
@@ -464,8 +382,10 @@ export const AccessModal = () => {
                       setFormError(null);
                     }}
                     className={cn(
-                      'py-2 rounded-lg text-xs font-bold transition-all',
-                      tab !== 'login' ? 'bg-white text-black shadow-sm' : 'text-gray-500 hover:text-black'
+                      'pb-2.5 text-xs uppercase tracking-[0.08em] font-medium border-b-2 -mb-px transition-colors',
+                      tab !== 'login'
+                        ? 'border-[#111111] text-[#111111]'
+                        : 'border-transparent text-[#6E6E6B] hover:text-[#111111]'
                     )}
                   >
                     Заявка на доступ
@@ -478,8 +398,10 @@ export const AccessModal = () => {
                       setFormError(null);
                     }}
                     className={cn(
-                      'py-2 rounded-lg text-xs font-bold transition-all',
-                      tab === 'login' ? 'bg-white text-black shadow-sm' : 'text-gray-500 hover:text-black'
+                      'pb-2.5 text-xs uppercase tracking-[0.08em] font-medium border-b-2 -mb-px transition-colors',
+                      tab === 'login'
+                        ? 'border-[#111111] text-[#111111]'
+                        : 'border-transparent text-[#6E6E6B] hover:text-[#111111]'
                     )}
                   >
                     Вже є доступ
@@ -487,53 +409,48 @@ export const AccessModal = () => {
                 </div>
 
                 {formError && (
-                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
+                  <div className="p-3 bg-[#F3F3F1] border-l-2 border-[#111111] text-[#111111] text-xs flex items-start gap-2">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.5} />
                     <span>{formError}</span>
                   </div>
                 )}
 
                 {tab === 'login' ? (
                   forgotMode ? (
-                    <div className="space-y-4">
+                    <div className="space-y-5">
                       {resetSent ? (
-                        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center space-y-2">
-                          <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                          <p className="font-bold text-sm text-emerald-950">Запит надіслано!</p>
-                          <p className="text-xs text-emerald-800 leading-relaxed">
-                            Якщо акаунт із поштою <strong>{resetEmail}</strong> зареєстровано,
-                            лист уже в дорозі. Обов'язково перевірте папку <strong>«Спам»</strong>{' '}
-                            (відправник <code>noreply@...firebaseapp.com</code>).
-                          </p>
-                          <p className="text-[11px] text-emerald-700/80">
-                            Якщо ви реєструвалися раніше лише за телефоном без Email — напишіть менеджеру.
+                        <div className="bg-[#F3F3F1] border border-[#E5E5E2] p-4 space-y-2">
+                          <div className="flex items-center gap-2 text-xs font-medium text-[#111111] uppercase tracking-[0.06em]">
+                            <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />
+                            <span>Запит надіслано</span>
+                          </div>
+                          <p className="text-xs text-[#6E6E6B] leading-relaxed">
+                            Якщо акаунт із поштою <strong className="text-[#111111]">{resetEmail}</strong>{' '}
+                            існує, лист уже в дорозі. Перевірте також папку «Спам».
                           </p>
                         </div>
                       ) : (
-                        <form onSubmit={handleResetPassword} className="space-y-4">
-                          <div className="space-y-1.5">
-                            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                        <form onSubmit={handleResetPassword} className="space-y-5">
+                          <div className="space-y-1">
+                            <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
                               Ваш Email
                             </label>
-                            <div className="relative">
-                              <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                              <input
-                                required
-                                type="email"
-                                value={resetEmail}
-                                onChange={(e) => setResetEmail(e.target.value)}
-                                placeholder="name@gmail.com"
-                                className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-                              />
-                            </div>
+                            <input
+                              required
+                              type="email"
+                              value={resetEmail}
+                              onChange={(e) => setResetEmail(e.target.value)}
+                              placeholder="name@gmail.com"
+                              className={inputClass}
+                            />
                           </div>
 
                           <button
                             type="submit"
                             disabled={submitting}
-                            className="w-full bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50"
+                            className="w-full bg-[#111111] hover:bg-[#2A2A28] text-white py-3.5 text-xs uppercase tracking-[0.08em] font-medium transition-colors disabled:opacity-40"
                           >
-                            {submitting ? 'Надсилаємо...' : 'Надіслати посилання на пошту'}
+                            {submitting ? 'Надсилаємо...' : 'Надіслати посилання'}
                           </button>
                         </form>
                       )}
@@ -544,210 +461,170 @@ export const AccessModal = () => {
                           setForgotMode(false);
                           setResetSent(false);
                         }}
-                        className="w-full py-2 text-xs font-bold text-gray-500 hover:text-black inline-flex items-center justify-center gap-1.5"
+                        className="w-full py-2 text-xs text-[#6E6E6B] hover:text-[#111111] inline-flex items-center justify-center gap-1.5"
                       >
-                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
                         Повернутися до входу
                       </button>
                     </div>
                   ) : (
-                  <form onSubmit={handleLogin} className="space-y-4">
-                    <div className="space-y-1.5">
-                      <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                        Email (або номер телефону)
-                      </label>
-                      <div className="relative">
-                        <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <form onSubmit={handleLogin} className="space-y-5">
+                      <div className="space-y-1">
+                        <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
+                          Email або телефон
+                        </label>
                         <input
                           required
                           type="text"
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
                           placeholder="name@gmail.com"
-                          className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                          className={inputClass}
                         />
                       </div>
-                    </div>
 
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                          Пароль
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setForgotMode(true);
-                            setResetSent(false);
-                            if (loginIdentifier.includes('@')) setResetEmail(loginIdentifier);
-                          }}
-                          className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900"
-                        >
-                          Забули пароль?
-                        </button>
-                      </div>
-                      <div className="relative">
-                        <KeyRound className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
+                            Пароль
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotMode(true);
+                              setResetSent(false);
+                              if (loginIdentifier.includes('@')) setResetEmail(loginIdentifier);
+                            }}
+                            className="text-[11px] text-[#6E6E6B] hover:text-[#111111] underline underline-offset-4"
+                          >
+                            Забули пароль?
+                          </button>
+                        </div>
                         <input
                           required
                           type="password"
                           value={loginPassword}
                           onChange={(e) => setLoginPassword(e.target.value)}
                           placeholder="••••••"
-                          className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                          className={inputClass}
                         />
                       </div>
-                    </div>
 
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50"
-                    >
-                      {submitting ? 'Входимо...' : 'Увійти'}
-                    </button>
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full bg-[#111111] hover:bg-[#2A2A28] text-white py-3.5 text-xs uppercase tracking-[0.08em] font-medium transition-colors disabled:opacity-40"
+                      >
+                        {submitting ? 'Входимо...' : 'Увійти'}
+                      </button>
 
-                    <div className="relative py-1">
-                      <div className="absolute inset-0 flex items-center">
-                        <div className="w-full border-t border-gray-100" />
+                      <div className="border-t border-[#E5E5E2] pt-4">
+                        <button
+                          type="button"
+                          onClick={handleGoogleSignIn}
+                          disabled={submitting}
+                          className="w-full py-2.5 border border-[#E5E5E2] hover:border-[#111111] text-[#6E6E6B] hover:text-[#111111] text-xs font-medium transition-colors"
+                        >
+                          Увійти через Google (для адміністратора)
+                        </button>
                       </div>
-                      <div className="relative flex justify-center text-[10px] uppercase tracking-widest">
-                        <span className="bg-white px-2 text-gray-400 font-bold">або</span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleGoogleSignIn}
-                      disabled={submitting}
-                      className="w-full py-3 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold text-xs transition-colors flex items-center justify-center gap-2"
-                    >
-                      <span>Увійти через Google (для адміністратора)</span>
-                    </button>
-                  </form>
+                    </form>
                   )
                 ) : (
-                  <form onSubmit={handleRegister} className="space-y-3.5">
-                    {inviteCode && (
-                      <div className="p-3 bg-green-50 border border-green-200 rounded-xl flex items-center gap-2 text-xs text-green-800 font-medium">
-                        <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />
-                        <span>
-                          Інвайт-код <strong>{inviteCode}</strong> застосовано — ціни відкриються одразу!
-                        </span>
-                      </div>
-                    )}
-
+                  <form onSubmit={handleRegister} className="space-y-4">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                        Ваше ім'я *
+                      <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
+                        Ім'я *
                       </label>
-                      <div className="relative">
-                        <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          required
-                          type="text"
-                          value={regName}
-                          onChange={(e) => setRegName(e.target.value)}
-                          placeholder="Олександр"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-                        />
-                      </div>
+                      <input
+                        required
+                        type="text"
+                        value={regName}
+                        onChange={(e) => setRegName(e.target.value)}
+                        placeholder="Олександр"
+                        className={inputClass}
+                      />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
                         Email (для входу та відновлення пароля) *
                       </label>
-                      <div className="relative">
-                        <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          required
-                          type="email"
-                          value={regEmail}
-                          onChange={(e) => setRegEmail(e.target.value)}
-                          placeholder="name@gmail.com"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-                        />
-                      </div>
+                      <input
+                        required
+                        type="email"
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value)}
+                        placeholder="name@gmail.com"
+                        className={inputClass}
+                      />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                        <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
                           Телефон *
                         </label>
-                        <div className="relative">
-                          <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                          <input
-                            required
-                            type="tel"
-                            inputMode="tel"
-                            maxLength={19}
-                            value={regPhone}
-                            onChange={(e) => setRegPhone(formatUaPhoneInput(e.target.value))}
-                            placeholder="+380 (67) 123-45-67"
-                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-                          />
-                        </div>
+                        <input
+                          required
+                          type="tel"
+                          inputMode="tel"
+                          maxLength={19}
+                          value={regPhone}
+                          onChange={(e) => setRegPhone(formatUaPhoneInput(e.target.value))}
+                          placeholder="+380 (67) 123-45-67"
+                          className={cn(inputClass, 'tabular-nums')}
+                        />
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                        <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
                           Місто
                         </label>
-                        <div className="relative">
-                          <MapPin className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            value={regCity}
-                            onChange={(e) => setRegCity(e.target.value)}
-                            placeholder="Київ / Одеса"
-                            className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                        Магазин / Instagram / торгова точка
-                      </label>
-                      <div className="relative">
-                        <Store className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
-                          value={regBusiness}
-                          onChange={(e) => setRegBusiness(e.target.value)}
-                          placeholder="@my_shoes_shop або назва магазину"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
+                          value={regCity}
+                          onChange={(e) => setRegCity(e.target.value)}
+                          placeholder="Київ / Одеса"
+                          className={inputClass}
                         />
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                        Придумайте пароль (від 6 символів) *
+                      <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
+                        Магазин / Instagram
                       </label>
-                      <div className="relative">
-                        <KeyRound className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          required
-                          minLength={6}
-                          type="password"
-                          value={regPassword}
-                          onChange={(e) => setRegPassword(e.target.value)}
-                          placeholder="Мінімум 6 символів"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:border-black outline-none text-sm"
-                        />
-                      </div>
+                      <input
+                        type="text"
+                        value={regBusiness}
+                        onChange={(e) => setRegBusiness(e.target.value)}
+                        placeholder="@my_shoes_shop або назва"
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] uppercase tracking-[0.08em] text-[#6E6E6B]">
+                        Пароль (від 6 символів) *
+                      </label>
+                      <input
+                        required
+                        minLength={6}
+                        type="password"
+                        value={regPassword}
+                        onChange={(e) => setRegPassword(e.target.value)}
+                        placeholder="Мінімум 6 символів"
+                        className={inputClass}
+                      />
                     </div>
 
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="w-full bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50 mt-1"
+                      className="w-full bg-[#111111] hover:bg-[#2A2A28] text-white py-3.5 text-xs uppercase tracking-[0.08em] font-medium transition-colors disabled:opacity-40 mt-2"
                     >
-                      {submitting ? 'Надсилаємо...' : 'Подати заявку на оптовий доступ'}
+                      {submitting ? 'Надсилаємо...' : 'Подати заявку на доступ'}
                     </button>
                   </form>
                 )}

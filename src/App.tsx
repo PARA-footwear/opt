@@ -75,7 +75,7 @@ export default function App() {
     <SettingsProvider>
       <AuthProvider>
         <Router>
-          <div className="min-h-screen bg-white font-sans text-gray-900">
+          <div className="min-h-screen bg-white font-sans text-[#111111]">
             <Navbar cartCount={cart.reduce((acc, item) => acc + item.quantity, 0)} />
             <main>
               <Routes>
@@ -96,7 +96,19 @@ export default function App() {
               </Routes>
             </main>
             <AccessModal />
-            <Toaster position="bottom-right" />
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                style: {
+                  borderRadius: '0px',
+                  border: '1px solid #E5E5E2',
+                  background: '#FFFFFF',
+                  color: '#111111',
+                  boxShadow: 'none',
+                  fontSize: '13px',
+                },
+              }}
+            />
           </div>
         </Router>
       </AuthProvider>
