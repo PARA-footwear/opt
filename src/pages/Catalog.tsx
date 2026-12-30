@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import {
   Search,
@@ -71,6 +71,8 @@ export const Catalog = ({
     getViberUrl,
   } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const pushedProductHistoryRef = useRef(false);
 
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
   const [priceMap, setPriceMap] = useState<Record<string, number>>({});
@@ -118,10 +120,15 @@ export const Catalog = ({
     };
   }, [pdfModalOpen]);
 
-  // Handle ?product=ID in URL (direct shareable product link)
+  // Sync modal with ?product=ID so phone Back gesture / browser Back closes the modal cleanly
   useEffect(() => {
     const productIdParam = searchParams.get('product');
-    if (productIdParam && rawProducts.some((p) => p.id === productIdParam)) {
+    if (!productIdParam) {
+      pushedProductHistoryRef.current = false;
+      setSelectedProductId(null);
+      return;
+    }
+    if (rawProducts.some((p) => p.id === productIdParam)) {
       setSelectedProductId(productIdParam);
     }
   }, [searchParams, rawProducts]);
@@ -290,14 +297,20 @@ export const Catalog = ({
     setSelectedProductId(p.id);
     const next = new URLSearchParams(searchParams);
     next.set('product', p.id);
-    setSearchParams(next, { replace: true });
+    pushedProductHistoryRef.current = true;
+    setSearchParams(next);
   };
 
   const handleCloseProduct = () => {
     setSelectedProductId(null);
-    const next = new URLSearchParams(searchParams);
-    next.delete('product');
-    setSearchParams(next, { replace: true });
+    if (pushedProductHistoryRef.current) {
+      pushedProductHistoryRef.current = false;
+      navigate(-1);
+    } else {
+      const next = new URLSearchParams(searchParams);
+      next.delete('product');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const handleExportPdf = () => {
