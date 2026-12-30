@@ -4,19 +4,11 @@ import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import {
   AVAILABLE_SIZES,
-  CATEGORIES,
-  SEASONS,
-  MATERIALS,
-  COLORS,
-  LININGS,
   type Product,
   type ProductBadge,
 } from '../../types';
-import {
-  SHOE_LAST_PRESETS,
-  findLastPreset,
-  lastPresetToSizeChart,
-} from '../../lib/lastPresets';
+import { lastPresetToSizeChart } from '../../lib/lastPresets';
+import { useSettings } from '../../context/SettingsContext';
 
 export interface BulkDraft {
   name: string;
@@ -75,6 +67,9 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   onCancel,
   onBulkDelete,
 }) => {
+  const { categories, seasons, materials, colors, linings, shoeLasts } = useSettings();
+  const findLast = (idOrName: string) =>
+    shoeLasts.find((l) => l.id === idOrName || l.name === idOrName);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [lastClickedIdx, setLastClickedIdx] = useState<number | null>(null);
   const [isDragSelecting, setIsDragSelecting] = useState(false);
@@ -575,7 +570,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
           <select
             value=""
             onChange={(e) => {
-              const preset = findLastPreset(e.target.value);
+              const preset = findLast(e.target.value);
               if (preset) {
                 applyToSelected(
                   () => ({
@@ -590,7 +585,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             className="h-8 px-2 bg-zinc-900 text-white border border-zinc-900 rounded-lg text-[11px] font-bold outline-none"
           >
             <option value="">Колодка →</option>
-            {SHOE_LAST_PRESETS.map((preset) => (
+            {shoeLasts.map((preset) => (
               <option key={preset.id} value={preset.id} className="bg-white text-black">
                 {preset.name} ({preset.sizes[0]}–{preset.sizes[preset.sizes.length - 1]})
                 {preset.modelsHint ? ` • ${preset.modelsHint}` : ''}
@@ -623,7 +618,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
           >
             <option value="">Категорія →</option>
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
@@ -641,7 +636,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
           >
             <option value="">Сезон →</option>
-            {SEASONS.map((s) => (
+            {seasons.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -663,7 +658,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
           >
             <option value="">Матеріал →</option>
-            {MATERIALS.map((m) => (
+            {materials.map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>
@@ -682,7 +677,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
           >
             <option value="">Колір →</option>
-            {COLORS.map((c) => (
+            {colors.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
@@ -704,7 +699,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             className="h-8 px-2 bg-white border border-gray-300 rounded-lg text-[11px] font-bold text-gray-700 outline-none"
           >
             <option value="">Підкладка →</option>
-            {LININGS.map((l) => (
+            {linings.map((l) => (
               <option key={l} value={l}>
                 {l}
               </option>
@@ -860,7 +855,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       onChange={(e) => updateRow(p.id, p, { category: e.target.value })}
                       className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-medium text-gray-800"
                     >
-                      {CATEGORIES.map((c) => (
+                      {categories.map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
@@ -919,7 +914,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     <select
                       value={d.lastName}
                       onChange={(e) => {
-                        const preset = findLastPreset(e.target.value);
+                        const preset = findLast(e.target.value);
                         if (preset) {
                           updateRow(p.id, p, {
                             lastName: preset.name,
@@ -933,7 +928,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       className="w-full h-8 px-2 bg-transparent outline-none focus:bg-white focus:ring-2 focus:ring-inset focus:ring-black font-semibold text-gray-800"
                     >
                       <option value="">Вручну</option>
-                      {SHOE_LAST_PRESETS.map((preset) => (
+                      {shoeLasts.map((preset) => (
                         <option key={preset.id} value={preset.id}>
                           {preset.name}
                         </option>
@@ -978,7 +973,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       )}
                     >
                       <option value="">—</option>
-                      {SEASONS.map((s) => (
+                      {seasons.map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
@@ -1002,7 +997,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       )}
                     >
                       <option value="">—</option>
-                      {MATERIALS.map((m) => (
+                      {materials.map((m) => (
                         <option key={m} value={m}>
                           {m}
                         </option>
@@ -1026,7 +1021,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       )}
                     >
                       <option value="">—</option>
-                      {COLORS.map((c) => (
+                      {colors.map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
@@ -1050,7 +1045,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                       )}
                     >
                       <option value="">—</option>
-                      {LININGS.map((l) => (
+                      {linings.map((l) => (
                         <option key={l} value={l}>
                           {l}
                         </option>
@@ -1118,7 +1113,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                 <select
                   value={d.lastName}
                   onChange={(e) => {
-                    const preset = findLastPreset(e.target.value);
+                    const preset = findLast(e.target.value);
                     if (preset) {
                       updateRow(sizeEditorProduct.id, sizeEditorProduct, {
                         lastName: preset.name,
@@ -1132,7 +1127,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:border-black outline-none text-xs font-bold bg-white"
                 >
                   <option value="">Вручну</option>
-                  {SHOE_LAST_PRESETS.map((preset) => (
+                  {shoeLasts.map((preset) => (
                     <option key={preset.id} value={preset.id}>
                       {preset.name} ({preset.sizes[0]}–{preset.sizes[preset.sizes.length - 1]})
                       {preset.modelsHint ? ` — ${preset.modelsHint}` : ''}

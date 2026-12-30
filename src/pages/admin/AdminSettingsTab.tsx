@@ -5,6 +5,7 @@ import { db, doc, setDoc } from '../../firebase';
 import { useSettings } from '../../context/SettingsContext';
 import type { StoreSettings } from '../../types';
 import { notifyAccessRequest } from '../../services/telegram';
+import { AdminDictionariesManager } from './AdminDictionariesManager';
 
 export const AdminSettingsTab = () => {
   const { settings, nbuRate } = useSettings();
@@ -56,7 +57,10 @@ export const AdminSettingsTab = () => {
   };
 
   return (
-    <form onSubmit={handleSave} className="max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
+      <AdminDictionariesManager />
+
+      <form onSubmit={handleSave} className="space-y-6">
       {/* Currency Rate */}
       <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-4">
         <h3 className="font-bold text-base text-gray-900">Курс долара (USD → UAH)</h3>
@@ -277,6 +281,7 @@ export const AdminSettingsTab = () => {
         <Save className="w-4 h-4" />
         {saving ? 'Зберігаємо...' : 'Зберегти налаштування'}
       </button>
-    </form>
+      </form>
+    </div>
   );
 };

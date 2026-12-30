@@ -56,20 +56,12 @@ import {
 import {
   AVAILABLE_SIZES,
   CATEGORIES,
-  SEASONS,
-  MATERIALS,
-  COLORS,
-  LININGS,
   type Product,
   type ProductBadge,
 } from '../../types';
-import { useCurrency } from '../../context/SettingsContext';
+import { useSettings } from '../../context/SettingsContext';
 import { compressImageToWebp } from '../../lib/imageUtils';
-import {
-  SHOE_LAST_PRESETS,
-  findLastPreset,
-  lastPresetToSizeChart,
-} from '../../lib/lastPresets';
+import { lastPresetToSizeChart } from '../../lib/lastPresets';
 import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
 import { ExcelBulkImportModal } from './ExcelBulkImportModal';
 
@@ -148,7 +140,7 @@ const initialFormState: Partial<Product> = {
 };
 
 export const AdminProductsTab = () => {
-  const { formatUAH } = useCurrency();
+  const { formatUAH, categories, seasons, materials, colors, linings, shoeLasts } = useSettings();
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
   const [priceMap, setPriceMap] = useState<Record<string, number>>({});
   const [uploading, setUploading] = useState(false);
@@ -487,7 +479,7 @@ export const AdminProductsTab = () => {
   };
 
   const applyLastPresetToForm = (lastId: string) => {
-    const preset = findLastPreset(lastId);
+    const preset = shoeLasts.find((l) => l.id === lastId || l.name === lastId);
     if (!preset) {
       setNewProduct((prev) => ({ ...prev, lastName: '' }));
       return;
@@ -832,11 +824,11 @@ export const AdminProductsTab = () => {
                   Категорія
                 </label>
                 <select
-                  value={newProduct.category || CATEGORIES[0]}
+                  value={newProduct.category || categories[0]}
                   onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all bg-white text-sm"
                 >
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
@@ -888,7 +880,7 @@ export const AdminProductsTab = () => {
                     className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
                   >
                     <option value="">Не вказано</option>
-                    {SEASONS.map((s) => (
+                    {seasons.map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -906,7 +898,7 @@ export const AdminProductsTab = () => {
                     className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
                   >
                     <option value="">Не вказано</option>
-                    {MATERIALS.map((m) => (
+                    {materials.map((m) => (
                       <option key={m} value={m}>
                         {m}
                       </option>
@@ -924,7 +916,7 @@ export const AdminProductsTab = () => {
                     className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
                   >
                     <option value="">Не вказано</option>
-                    {COLORS.map((c) => (
+                    {colors.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
@@ -942,7 +934,7 @@ export const AdminProductsTab = () => {
                     className="w-full px-2.5 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-medium"
                   >
                     <option value="">Не вказано</option>
-                    {LININGS.map((l) => (
+                    {linings.map((l) => (
                       <option key={l} value={l}>
                         {l}
                       </option>
@@ -974,7 +966,7 @@ export const AdminProductsTab = () => {
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:border-black outline-none bg-white text-xs font-bold"
                   >
                     <option value="">Вручну (без шаблону колодки)</option>
-                    {SHOE_LAST_PRESETS.map((preset) => (
+                    {shoeLasts.map((preset) => (
                       <option key={preset.id} value={preset.id}>
                         {preset.name} ({preset.sizes[0]}–{preset.sizes[preset.sizes.length - 1]})
                         {preset.modelsHint ? ` — ${preset.modelsHint}` : ''}
@@ -1199,7 +1191,7 @@ export const AdminProductsTab = () => {
                 <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               </div>
               <div className="flex gap-1.5 overflow-x-auto pb-1 md:pb-0">
-                {['Всі', ...CATEGORIES].map((cat) => (
+                {['Всі', ...categories].map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setAdminCategory(cat)}

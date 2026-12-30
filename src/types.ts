@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
+import type { ShoeLastPreset } from './lib/lastPresets';
 
 export type AccessStatus = 'pending' | 'approved' | 'rejected' | 'revoked';
 export type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'completed' | 'cancelled';
@@ -115,6 +116,12 @@ export interface StoreSettings {
   heroTitle: string;
   heroSubtitle: string;
   commissionPerPair: number;
+  customCategories?: string[];
+  customSeasons?: string[];
+  customMaterials?: string[];
+  customColors?: string[];
+  customLinings?: string[];
+  customLasts?: ShoeLastPreset[];
 }
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {

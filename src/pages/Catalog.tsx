@@ -27,11 +27,6 @@ import {
   OperationType,
 } from '../firebase';
 import {
-  CATEGORIES,
-  SEASONS,
-  MATERIALS,
-  COLORS,
-  LININGS,
   type CartItem,
   type Product,
   type ProductBadge,
@@ -52,7 +47,17 @@ export const Catalog = ({
   cartItems: CartItem[];
 }) => {
   const { user, canViewPrices, isAccessExpired, vipDiscount, openAccessModal } = useAuth();
-  const { settings, rate, getTelegramUrl, getViberUrl } = useSettings();
+  const {
+    settings,
+    rate,
+    categories,
+    seasons,
+    materials,
+    colors,
+    linings,
+    getTelegramUrl,
+    getViberUrl,
+  } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
@@ -516,7 +521,7 @@ export const Catalog = ({
                 className="h-9 px-3 rounded-xl text-xs font-semibold text-zinc-800 bg-gray-50 border border-gray-200 focus:border-zinc-900 outline-none"
               >
                 <option value="">Сезон: Всі</option>
-                {SEASONS.map((s) => (
+                {seasons.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
@@ -529,7 +534,7 @@ export const Catalog = ({
                 className="h-9 px-3 rounded-xl text-xs font-semibold text-zinc-800 bg-gray-50 border border-gray-200 focus:border-zinc-900 outline-none"
               >
                 <option value="">Матеріал: Всі</option>
-                {MATERIALS.map((m) => (
+                {materials.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -542,7 +547,7 @@ export const Catalog = ({
                 className="h-9 px-3 rounded-xl text-xs font-semibold text-zinc-800 bg-gray-50 border border-gray-200 focus:border-zinc-900 outline-none"
               >
                 <option value="">Колір: Всі</option>
-                {COLORS.map((c) => (
+                {colors.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -555,7 +560,7 @@ export const Catalog = ({
                 className="h-9 px-3 rounded-xl text-xs font-semibold text-zinc-800 bg-gray-50 border border-gray-200 focus:border-zinc-900 outline-none"
               >
                 <option value="">Підкладка: Всі</option>
-                {LININGS.map((l) => (
+                {linings.map((l) => (
                   <option key={l} value={l}>
                     {l}
                   </option>
@@ -579,7 +584,7 @@ export const Catalog = ({
 
         {/* Categories */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {['Всі', ...CATEGORIES].map((cat) => (
+          {['Всі', ...categories].map((cat) => (
             <button
               key={cat}
               type="button"

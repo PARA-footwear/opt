@@ -24,7 +24,8 @@ import {
   getDownloadURL,
   Timestamp,
 } from '../../firebase';
-import { AVAILABLE_SIZES, CATEGORIES, type Product, type ProductBadge } from '../../types';
+import { AVAILABLE_SIZES, type Product, type ProductBadge } from '../../types';
+import { useSettings } from '../../context/SettingsContext';
 import { compressImageToWebp } from '../../lib/imageUtils';
 
 interface ParsedRow {
@@ -259,11 +260,12 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
   existingProducts,
   onClose,
 }) => {
+  const { categories } = useSettings();
   // Map of lowercase model folder name -> { displayName, files }
   const [folderMap, setFolderMap] = useState<Record<string, FolderEntry>>({});
   const [excelFileName, setExcelFileName] = useState<string>('');
   const [rawExcelRows, setRawExcelRows] = useState<Record<string, unknown>[]>([]);
-  const [defaultCategory, setDefaultCategory] = useState<string>(CATEGORIES[1] || CATEGORIES[0]);
+  const [defaultCategory, setDefaultCategory] = useState<string>(categories[1] || categories[0]);
   const [applyMarkup, setApplyMarkup] = useState(true);
   const [regularMarkup, setRegularMarkup] = useState(9);
   const [winterMarkup, setWinterMarkup] = useState(11);
@@ -313,7 +315,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         const categoryRaw = getColumnValue(row, ['категорія', 'категория', 'category']);
         const existingProduct = existingByName.get(normalizeKey(name));
         const matchedCat =
-          CATEGORIES.find((c) => normalizeKey(c) === normalizeKey(categoryRaw)) ||
+          categories.find((c) => normalizeKey(c) === normalizeKey(categoryRaw)) ||
           categoryRaw ||
           existingProduct?.category ||
           defaultCategory;
@@ -918,7 +920,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                     disabled={importing}
                     className="px-2 py-1 rounded-lg border border-gray-300 bg-white text-xs font-bold outline-none"
                   >
-                    {CATEGORIES.map((c) => (
+                    {categories.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>

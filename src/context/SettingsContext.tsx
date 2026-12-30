@@ -1,6 +1,15 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { db, doc, onSnapshot } from '../firebase';
-import { DEFAULT_STORE_SETTINGS, type StoreSettings } from '../types';
+import {
+  CATEGORIES,
+  SEASONS,
+  MATERIALS,
+  COLORS,
+  LININGS,
+  DEFAULT_STORE_SETTINGS,
+  type StoreSettings,
+} from '../types';
+import { SHOE_LAST_PRESETS, type ShoeLastPreset } from '../lib/lastPresets';
 import { captureUtmParams, initMetaPixel } from '../lib/tracking';
 
 interface SettingsContextType {
@@ -8,6 +17,12 @@ interface SettingsContextType {
   rate: number;
   nbuRate: number;
   loading: boolean;
+  categories: string[];
+  seasons: string[];
+  materials: string[];
+  colors: string[];
+  linings: string[];
+  shoeLasts: ShoeLastPreset[];
   formatUAH: (usd: number) => string;
   getTelegramUrl: (prefillText?: string) => string | null;
   getViberUrl: () => string | null;
@@ -18,6 +33,12 @@ const SettingsContext = createContext<SettingsContextType>({
   rate: 41.5,
   nbuRate: 41.5,
   loading: true,
+  categories: CATEGORIES,
+  seasons: SEASONS,
+  materials: MATERIALS,
+  colors: COLORS,
+  linings: LININGS,
+  shoeLasts: SHOE_LAST_PRESETS,
   formatUAH: (usd) => Math.round(usd * 41.5).toLocaleString('uk-UA') + ' грн',
   getTelegramUrl: () => null,
   getViberUrl: () => null,
@@ -125,6 +146,31 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
     return `viber://chat?number=%2B${normalized}`;
   };
 
+  const categories =
+    Array.isArray(settings.customCategories) && settings.customCategories.length > 0
+      ? settings.customCategories
+      : CATEGORIES;
+  const seasons =
+    Array.isArray(settings.customSeasons) && settings.customSeasons.length > 0
+      ? settings.customSeasons
+      : SEASONS;
+  const materials =
+    Array.isArray(settings.customMaterials) && settings.customMaterials.length > 0
+      ? settings.customMaterials
+      : MATERIALS;
+  const colors =
+    Array.isArray(settings.customColors) && settings.customColors.length > 0
+      ? settings.customColors
+      : COLORS;
+  const linings =
+    Array.isArray(settings.customLinings) && settings.customLinings.length > 0
+      ? settings.customLinings
+      : LININGS;
+  const shoeLasts =
+    Array.isArray(settings.customLasts) && settings.customLasts.length > 0
+      ? settings.customLasts
+      : SHOE_LAST_PRESETS;
+
   return (
     <SettingsContext.Provider
       value={{
@@ -132,6 +178,12 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
         rate,
         nbuRate,
         loading,
+        categories,
+        seasons,
+        materials,
+        colors,
+        linings,
+        shoeLasts,
         formatUAH,
         getTelegramUrl,
         getViberUrl,
