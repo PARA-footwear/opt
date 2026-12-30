@@ -30,11 +30,13 @@ export const ProductModal = ({
   onClose,
   onAddToCart,
   cartItems,
+  onQuickEdit,
 }: {
   product: Product;
   onClose: () => void;
   onAddToCart: (item: CartItem) => void;
   cartItems: CartItem[];
+  onQuickEdit?: (p: Product) => void;
 }) => {
   const { formatUAH, getTelegramUrl, getViberUrl } = useSettings();
   const { user, isAdmin, canViewPrices, vipDiscount, openAccessModal } = useAuth();
@@ -283,11 +285,16 @@ export const ProductModal = ({
               to={`/admin?edit=${encodeURIComponent(product.id)}`}
               onClick={(e) => {
                 if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-                  onClose();
+                  if (onQuickEdit) {
+                    e.preventDefault();
+                    onQuickEdit(product);
+                  } else {
+                    onClose();
+                  }
                 }
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 bg-zinc-900 hover:bg-black text-white rounded-full text-xs font-bold shadow-sm transition-colors"
-              title="Редагувати модель в адмін-панелі (коліщатко — нова вкладка)"
+              title="Швидке редагування моделі (коліщатко — повна адмінка в новій вкладці)"
             >
               <Pencil className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Редагувати</span>

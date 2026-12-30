@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import {
@@ -40,6 +40,10 @@ import { QuickOrderTable } from '../components/QuickOrderTable';
 import { openPrintablePriceList } from '../lib/printTemplates';
 import { getEffectivePrice } from '../lib/pricing';
 
+const AdminQuickEditModal = lazy(() =>
+  import('../components/AdminQuickEditModal').then((m) => ({ default: m.AdminQuickEditModal }))
+);
+
 export const Catalog = ({
   onAddToCart,
   cartItems,
@@ -71,6 +75,7 @@ export const Catalog = ({
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
   const [priceMap, setPriceMap] = useState<Record<string, number>>({});
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [quickEditProductId, setQuickEditProductId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<string>('Всі');
   const [searchTerm, setSearchTerm] = useState('');
@@ -709,7 +714,12 @@ export const Catalog = ({
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
           {filteredProducts.map((product) => (
-            <ProductCard key={product.id} product={product} onOpen={handleOpenProduct} />
+            <ProductCard
+              key={product.id}
+              product={product}
+              onOpen={handleOpenProduct}
+              onQuickEdit={(p) => setQuickEditProductId(p.id)}
+            />
           ))}
         </div>
       )}
@@ -722,9 +732,27 @@ export const Catalog = ({
             onClose={handleCloseProduct}
             onAddToCart={onAddToCart}
             cartItems={cartItems}
+            onQuickEdit={(p) => {
+              handleCloseProduct();
+              setQuickEditProductId(p.id);
+            }}
           />
         )}
       </AnimatePresence>
+
+      {/* Admin Quick Edit Modal (in-place over catalog, keeps scroll position) */}
+      {quickEditProductId && (() => {
+        const target = products.find((p) => p.id === quickEditProductId);
+        if (!target) return null;
+        return (
+          <Suspense fallback={null}>
+            <AdminQuickEditModal
+              product={target}
+              onClose={() => setQuickEditProductId(null)}
+            />
+          </Suspense>
+        );
+      })()}
 
       {/* PDF Export Modal */}
       {pdfModalOpen && (

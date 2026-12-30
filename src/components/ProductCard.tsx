@@ -10,10 +10,11 @@ import { useCurrency } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { getEffectivePrice } from '../lib/pricing';
 
-export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => void }> = ({
-  product,
-  onOpen,
-}) => {
+export const ProductCard: React.FC<{
+  product: Product;
+  onOpen: (p: Product) => void;
+  onQuickEdit?: (p: Product) => void;
+}> = ({ product, onOpen, onQuickEdit }) => {
   const { formatUAH } = useCurrency();
   const { canViewPrices, isAdmin, vipDiscount } = useAuth();
   const [hovered, setHovered] = useState(false);
@@ -184,10 +185,23 @@ export const ProductCard: React.FC<{ product: Product; onOpen: (p: Product) => v
 
             <Link
               to={`/admin?edit=${encodeURIComponent(product.id)}`}
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (
+                  onQuickEdit &&
+                  !e.metaKey &&
+                  !e.ctrlKey &&
+                  !e.shiftKey &&
+                  !e.altKey &&
+                  e.button === 0
+                ) {
+                  e.preventDefault();
+                  onQuickEdit(product);
+                }
+              }}
               onAuxClick={(e) => e.stopPropagation()}
               className="p-1.5 rounded-full text-zinc-200 hover:bg-white/15 hover:text-white transition-colors"
-              title="Редагувати модель (коліщатко відкриє в новій вкладці)"
+              title="Швидке редагування (фото, ціна, налаштування) • коліщатко — повна адмінка"
             >
               <Pencil className="w-3.5 h-3.5" />
             </Link>
