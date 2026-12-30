@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Lock, Pencil, ArrowDownToLine, Eye, EyeOff, Flame, MoreVertical, X } from 'lucide-react';
@@ -22,6 +22,24 @@ export const ProductCard: React.FC<{
   const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const swipedRef = useRef(false);
+  const actionsBarRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-collapse mobile quick-actions bar on scroll or tap anywhere outside it
+  useEffect(() => {
+    if (!mobileActionsOpen) return;
+    const handleScroll = () => setMobileActionsOpen(false);
+    const handlePointerDown = (e: PointerEvent) => {
+      if (actionsBarRef.current && !actionsBarRef.current.contains(e.target as Node)) {
+        setMobileActionsOpen(false);
+      }
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [mobileActionsOpen]);
 
   const handleQuickToggleStock = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -204,6 +222,7 @@ export const ProductCard: React.FC<{
         {/* Admin quick-action toolbar (collapsed to a single trigger on mobile to prevent accidental taps) */}
         {isAdmin && (
           <div
+            ref={actionsBarRef}
             onClick={(e) => e.stopPropagation()}
             className={cn(
               'absolute top-2 right-2 z-10 flex items-center gap-1 p-1 rounded-full bg-zinc-900/85 backdrop-blur-sm shadow-md transition-opacity duration-150',
