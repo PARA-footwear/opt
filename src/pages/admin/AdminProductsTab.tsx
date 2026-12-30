@@ -683,7 +683,11 @@ export const AdminProductsTab = () => {
           : '';
       const sizesStr = [...(p.sizes || [])]
         .sort((a, b) => Number(a) - Number(b))
-        .join(',');
+        .map((sz) => {
+          const cm = p.sizeChart?.[sz]?.trim();
+          return cm ? `${sz} (${cm})` : sz;
+        })
+        .join(', ');
       return [
         esc(p.name || ''),
         esc(p.category || ''),
@@ -791,11 +795,23 @@ export const AdminProductsTab = () => {
         }
         if (lastNameStr !== undefined) updatePayload.lastName = lastNameStr;
         if (sizesStr !== undefined && sizesStr !== '') {
-          const parsedSizes = sizesStr
-            .split(/[\s,;]+/)
-            .map((s) => s.trim())
-            .filter((s) => /^\d{2}$/.test(s));
-          if (parsedSizes.length > 0) updatePayload.sizes = parsedSizes;
+          const parsedSizes: string[] = [];
+          const parsedChart: Record<string, string> = {};
+          const regex = /(\d{2})(?:\s*\(([^)]+)\))?/g;
+          let m: RegExpExecArray | null;
+          while ((m = regex.exec(sizesStr)) !== null) {
+            const sz = m[1];
+            if (!parsedSizes.includes(sz)) parsedSizes.push(sz);
+            if (m[2] && m[2].trim()) {
+              parsedChart[sz] = m[2].trim();
+            }
+          }
+          if (parsedSizes.length > 0) {
+            updatePayload.sizes = parsedSizes.sort((a, b) => Number(a) - Number(b));
+            if (Object.keys(parsedChart).length > 0) {
+              updatePayload.sizeChart = parsedChart;
+            }
+          }
         }
         if (seasonStr !== undefined) updatePayload.season = seasonStr;
         if (materialStr !== undefined) updatePayload.material = materialStr;
