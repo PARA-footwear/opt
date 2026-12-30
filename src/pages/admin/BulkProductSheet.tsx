@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Save, X, CheckSquare, Square, RotateCcw, Trash2, Calculator } from 'lucide-react';
+import { Save, X, CheckSquare, Square, RotateCcw, Trash2, Calculator, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { db, doc, setDoc } from '../../firebase';
@@ -81,8 +81,41 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   const [deletingSelected, setDeletingSelected] = useState(false);
   const [quickFilter, setQuickFilter] = useState<'all' | 'missing_any' | 'missing_price'>('all');
   const [sizeEditorProduct, setSizeEditorProduct] = useState<Product | null>(null);
+  const [hoverPreview, setHoverPreview] = useState<{
+    src: string;
+    name: string;
+    subtitle: string;
+    photoCount: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    images: string[];
+    name: string;
+    index: number;
+  } | null>(null);
   const dragModeRef = useRef<'select' | 'deselect'>('select');
   const priceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+      else if (e.key === 'ArrowRight' && lightbox.images.length > 1) {
+        setLightbox((prev) =>
+          prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null
+        );
+      } else if (e.key === 'ArrowLeft' && lightbox.images.length > 1) {
+        setLightbox((prev) =>
+          prev
+            ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length }
+            : null
+        );
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightbox]);
 
   // Base markup rules (persisted in settings/store)
   const [markupRegular, setMarkupRegular] = useState<number>(settings.markupRegular ?? 9);
@@ -886,7 +919,12 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
       </div>
 
       {/* Excel-Style Spreadsheet Grid */}
-      <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
+      <div
+        className="overflow-x-auto max-h-[68vh] overflow-y-auto"
+        onScroll={() => {
+          if (hoverPreview) setHoverPreview(null);
+        }}
+      >
         <table className="w-full border-collapse text-xs">
           <thead className="sticky top-0 z-10 bg-[#e5e7eb] text-gray-700 font-bold text-[11px]">
             <tr>
@@ -981,19 +1019,50 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     <div className="flex items-center gap-2 pl-1.5">
                       <div
                         className={cn(
-                          'w-9 h-9 my-0.5 rounded-md overflow-hidden shrink-0 border',
+                          'w-9 h-9 my-0.5 rounded-md overflow-hidden shrink-0 border transition-transform',
                           photoMissing
                             ? 'bg-red-100 border-red-400'
-                            : 'bg-gray-100 border-gray-200'
+                            : 'bg-white border-gray-200 cursor-zoom-in hover:border-black hover:scale-105'
                         )}
-                        title={photoMissing ? 'Немає фото!' : undefined}
+                        title={photoMissing ? 'Немає фото!' : 'Наведіть для збільшення або натисніть'}
+                        onMouseEnter={(e) => {
+                          if (!p.images[0]) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const previewW = 280;
+                          const previewH = 320;
+                          const gap = 12;
+                          let x = rect.right + gap;
+                          if (x + previewW > window.innerWidth - 12) {
+                            x = Math.max(12, rect.left - previewW - gap);
+                          }
+                          let y = rect.top + rect.height / 2 - previewH / 2;
+                          y = Math.max(12, Math.min(window.innerHeight - previewH - 12, y));
+                          setHoverPreview({
+                            src: p.images[0],
+                            name: d.name || p.name,
+                            subtitle: [d.category, d.color, d.season].filter(Boolean).join(' • '),
+                            photoCount: p.images.length,
+                            x,
+                            y,
+                          });
+                        }}
+                        onMouseLeave={() => setHoverPreview(null)}
+                        onClick={() => {
+                          if (!p.images.length) return;
+                          setHoverPreview(null);
+                          setLightbox({
+                            images: p.images,
+                            name: d.name || p.name,
+                            index: 0,
+                          });
+                        }}
                       >
                         {p.images[0] && (
                           <img
                             src={p.images[0]}
                             alt={p.name}
                             loading="lazy"
-                            className="block w-full h-full object-cover object-center"
+                            className="block w-full h-full object-contain object-center"
                             referrerPolicy="no-referrer"
                           />
                         )}
@@ -1498,6 +1567,141 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
           </div>
         );
       })()}
+
+      {/* Hover Enlarged Photo Preview */}
+      {hoverPreview && (
+        <div
+          className="fixed z-50 pointer-events-none w-[280px] bg-white rounded-2xl border border-gray-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          style={{ left: hoverPreview.x, top: hoverPreview.y }}
+        >
+          <div className="w-full h-[260px] bg-white flex items-center justify-center p-2">
+            <img
+              src={hoverPreview.src}
+              alt={hoverPreview.name}
+              className="w-full h-full object-contain"
+              referrerPolicy="no-referrer"
+            />
+          </div>
+          <div className="px-3 py-2 border-t border-gray-100 bg-gray-50/90 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-gray-900 truncate">
+                {hoverPreview.name}
+              </div>
+              {hoverPreview.subtitle && (
+                <div className="text-[10px] font-medium text-gray-500 truncate">
+                  {hoverPreview.subtitle}
+                </div>
+              )}
+            </div>
+            {hoverPreview.photoCount > 1 && (
+              <span className="shrink-0 px-1.5 py-0.5 rounded bg-gray-200 text-[10px] font-bold text-gray-700 tabular-nums">
+                {hoverPreview.photoCount} фото
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Click Lightbox for Full-Size Multi-Photo Inspection */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            className="relative bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+              <div className="flex items-center gap-2 min-w-0">
+                <h3 className="text-sm font-extrabold text-gray-900 truncate">
+                  {lightbox.name}
+                </h3>
+                {lightbox.images.length > 1 && (
+                  <span className="text-xs font-semibold text-gray-400 tabular-nums">
+                    {lightbox.index + 1} / {lightbox.images.length}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightbox(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                aria-label="Закрити"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative bg-white flex items-center justify-center h-[60vh] max-h-[540px] p-4">
+              <img
+                src={lightbox.images[lightbox.index]}
+                alt={lightbox.name}
+                className="max-w-full max-h-full object-contain"
+                referrerPolicy="no-referrer"
+              />
+              {lightbox.images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightbox((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              index: (prev.index - 1 + prev.images.length) % prev.images.length,
+                            }
+                          : null
+                      )
+                    }
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white border border-gray-200 shadow-md flex items-center justify-center text-gray-800 transition-colors"
+                    aria-label="Попереднє фото"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightbox((prev) =>
+                        prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null
+                      )
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white border border-gray-200 shadow-md flex items-center justify-center text-gray-800 transition-colors"
+                    aria-label="Наступне фото"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            {lightbox.images.length > 1 && (
+              <div className="flex items-center justify-center gap-2 px-4 py-3 border-t border-gray-100 bg-gray-50 overflow-x-auto">
+                {lightbox.images.map((img, i) => (
+                  <button
+                    key={img + i}
+                    type="button"
+                    onClick={() => setLightbox((prev) => (prev ? { ...prev, index: i } : null))}
+                    className={cn(
+                      'w-12 h-12 rounded-lg overflow-hidden border-2 bg-white shrink-0 transition-all',
+                      i === lightbox.index
+                        ? 'border-black scale-105'
+                        : 'border-gray-200 opacity-70 hover:opacity-100'
+                    )}
+                  >
+                    <img
+                      src={img}
+                      alt=""
+                      className="w-full h-full object-contain"
+                      referrerPolicy="no-referrer"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
