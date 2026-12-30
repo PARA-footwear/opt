@@ -1446,26 +1446,34 @@ export const AdminProductsTab = () => {
         )}
 
         {/* Product List */}
-        <div className={cn(bulkMode ? 'lg:col-span-3' : 'lg:col-span-2', 'space-y-4')}>
-          <div className="bg-white p-4 border border-gray-100 rounded-3xl space-y-3 shadow-sm">
-            <div className="flex flex-col md:flex-row gap-3 justify-between">
-              <div className="relative flex-1 min-w-[200px]">
+        <div className={cn(bulkMode ? 'lg:col-span-3 space-y-2' : 'lg:col-span-2 space-y-4')}>
+          <div
+            className={cn(
+              'bg-white border border-gray-100 shadow-sm',
+              bulkMode ? 'px-3 py-2 rounded-2xl space-y-2' : 'p-4 rounded-3xl space-y-3'
+            )}
+          >
+            <div className="flex flex-col md:flex-row gap-2 justify-between items-stretch md:items-center">
+              <div className="relative flex-1 min-w-[180px] max-w-xs">
                 <input
                   type="text"
                   placeholder="Пошук за назвою..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-black transition-all text-sm font-medium"
+                  className={cn(
+                    'w-full pl-9 pr-3 rounded-xl border border-gray-200 outline-none focus:border-black transition-all text-xs font-medium',
+                    bulkMode ? 'py-1.5' : 'py-2 text-sm'
+                  )}
                 />
-                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               </div>
-              <div className="flex gap-1.5 overflow-x-auto pb-1 md:pb-0">
+              <div className="flex gap-1 overflow-x-auto pb-0.5 md:pb-0 flex-1">
                 {['Всі', ...categories].map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setAdminCategory(cat)}
                     className={cn(
-                      'px-3 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all',
+                      'px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all',
                       adminCategory === cat
                         ? 'bg-black text-white'
                         : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
@@ -1475,75 +1483,75 @@ export const AdminProductsTab = () => {
                   </button>
                 ))}
               </div>
+              {bulkMode && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold"
+                    title="Експорт CSV"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </button>
+                  <label
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold cursor-pointer"
+                    title="Імпорт CSV"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    Імпорт
+                    <input type="file" accept=".csv,text/csv" onChange={handleImportCsv} className="hidden" />
+                  </label>
+                </div>
+              )}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
-              <div className="flex flex-wrap items-center gap-2">
-                {!bulkMode ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={enterBulkMode}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
-                    >
-                      <Table2 className="w-3.5 h-3.5" />
-                      Масове редагування
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setExcelImportOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      Залив Excel + фото
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCostSyncOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors"
-                      title="Оновити собівартість та оптові ціни напряму з файлу «Расход.xlsx»"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      Оновити ціни (Расход)
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleSaveBulk}
-                      disabled={savingBulk}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      {savingBulk ? 'Зберігаємо...' : 'Зберегти всі зміни'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCancelBulk}
-                      className="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold"
-                    >
-                      Скасувати
-                    </button>
-                  </>
-                )}
-              </div>
+            {!bulkMode && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={enterBulkMode}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-colors"
+                  >
+                    <Table2 className="w-3.5 h-3.5" />
+                    Масове редагування
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExcelImportOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    Залив Excel + фото
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCostSyncOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors"
+                    title="Оновити собівартість та оптові ціни напряму з файлу «Расход.xlsx»"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    Оновити ціни (Расход)
+                  </button>
+                </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Експорт CSV
-                </button>
-                <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  Імпорт CSV
-                  <input type="file" accept=".csv,text/csv" onChange={handleImportCsv} className="hidden" />
-                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Експорт CSV
+                  </button>
+                  <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    Імпорт CSV
+                    <input type="file" accept=".csv,text/csv" onChange={handleImportCsv} className="hidden" />
+                  </label>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {bulkMode ? (

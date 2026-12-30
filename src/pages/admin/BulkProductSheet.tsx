@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Save, X, CheckSquare, Square, RotateCcw, Trash2, Calculator, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { Save, X, CheckSquare, Square, RotateCcw, Trash2, Calculator, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/src/lib/utils';
 import { db, doc, setDoc } from '../../firebase';
@@ -79,6 +79,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   const [isDragSelecting, setIsDragSelecting] = useState(false);
   const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
   const [deletingSelected, setDeletingSelected] = useState(false);
+  const [showBulkTools, setShowBulkTools] = useState(false);
+  const [showMarkupBar, setShowMarkupBar] = useState(false);
   const [quickFilter, setQuickFilter] = useState<'all' | 'missing_any' | 'missing_price'>('all');
   const [sortBy, setSortBy] = useState<{
     field:
@@ -637,7 +639,7 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
   return (
     <div className="bg-white border border-gray-300 rounded-2xl overflow-hidden shadow-sm select-none">
       {/* Excel Top Formula / Action Bar */}
-      <div className="bg-[#f3f4f6] border-b border-gray-300 p-3 space-y-2.5">
+      <div className="bg-[#f3f4f6] border-b border-gray-300 px-3 py-2 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-xs font-bold tabular-nums">
@@ -732,6 +734,36 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                   Видалити ({selectedIds.size})
                 </button>
               ))}
+
+            <button
+              type="button"
+              onClick={() => setShowBulkTools((v) => !v)}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors',
+                showBulkTools
+                  ? 'bg-zinc-900 border-zinc-900 text-white'
+                  : 'bg-white border-gray-300 text-gray-700 hover:border-black'
+              )}
+              title="Показати/сховати панель масових дій"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Панель дій
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMarkupBar((v) => !v)}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-bold tabular-nums transition-colors',
+                showMarkupBar
+                  ? 'bg-emerald-700 border-emerald-700 text-white'
+                  : 'bg-white border-gray-300 text-gray-700 hover:border-black'
+              )}
+              title="Налаштування базових націнок до собівартості"
+            >
+              <Calculator className="w-3.5 h-3.5 text-emerald-600" />
+              Націнки (+${markupRegular}/+${markupWinter})
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -765,7 +797,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
           </div>
         </div>
 
-        {/* Bulk Controls Row */}
+        {/* Bulk Controls Row (collapsible to save vertical space) */}
+        {showBulkTools && (
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-200/80 text-xs">
           {/* Set exact price */}
           <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1">
@@ -1003,8 +1036,10 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             <option value="low">Закінчується</option>
           </select>
         </div>
+        )}
 
-        {/* Base Auto-Markup Rules Bar */}
+        {/* Base Auto-Markup Rules Bar (collapsible) */}
+        {showMarkupBar && (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-200/80 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-gray-700">
@@ -1053,17 +1088,18 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
             {savingMarkup ? 'Перераховуємо...' : 'Застосувати і перерахувати опт'}
           </button>
         </div>
+        )}
       </div>
 
       {/* Excel-Style Spreadsheet Grid */}
       <div
-        className="overflow-x-auto max-h-[68vh] overflow-y-auto"
+        className="overflow-x-auto max-h-[78vh] overflow-y-auto"
         onScroll={() => {
           if (hoverPreview) setHoverPreview(null);
         }}
       >
         <table className="w-full border-collapse text-xs">
-          <thead className="sticky top-0 z-10 bg-[#e5e7eb] text-gray-700 font-bold text-[11px]">
+          <thead className="sticky top-0 z-10 bg-[#e5e7eb] text-gray-700 font-bold text-[11px] whitespace-nowrap">
             <tr>
               <th className="border border-gray-300 w-9 py-2 text-center">
                 <input
