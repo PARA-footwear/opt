@@ -514,25 +514,29 @@ export const Cart = ({
                         </div>
                       </div>
 
-                      <div className="p-2.5 grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                      <div className="p-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {sortedGroupItems.map((item) => (
                           <div
                             key={item.id}
-                            className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-1.5 flex flex-col items-center gap-1"
+                            className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-2 flex flex-col gap-1.5"
                           >
-                            <span className="text-xs font-extrabold text-zinc-900 tabular-nums">
-                              {item.size}
-                            </span>
-                            <div className="flex items-center border border-gray-200 rounded-lg bg-white h-7 w-full overflow-hidden">
+                            <div className="flex items-center justify-between px-0.5">
+                              <span className="text-xs font-bold uppercase text-zinc-400">Розмір</span>
+                              <span className="text-sm font-black text-zinc-900 tabular-nums">
+                                {item.size}
+                              </span>
+                            </div>
+                            <div className="flex items-center border border-zinc-300 rounded-xl bg-white h-10 w-full overflow-hidden shadow-xs">
                               <button
                                 type="button"
                                 onClick={() => {
                                   if (item.quantity <= 1) onRemove(item.id);
                                   else onUpdateQuantity(item.id, -1);
                                 }}
-                                className="w-6 h-full flex items-center justify-center text-gray-500 active:bg-gray-100 shrink-0"
+                                className="w-10 h-full flex items-center justify-center bg-zinc-100 active:bg-zinc-200 text-zinc-900 border-r border-zinc-300 shrink-0"
+                                aria-label="Зменшити кількість"
                               >
-                                <Minus className="w-3 h-3" />
+                                <Minus className="w-4 h-4 stroke-[2.5]" />
                               </button>
                               <input
                                 type="number"
@@ -547,14 +551,15 @@ export const Cart = ({
                                     else onSetQuantity(item.id, parsed);
                                   }
                                 }}
-                                className="w-full min-w-0 text-center font-bold text-xs text-gray-900 outline-none bg-transparent tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                className="w-full min-w-0 h-full text-center font-extrabold text-sm text-zinc-950 outline-none bg-white tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                               />
                               <button
                                 type="button"
                                 onClick={() => onUpdateQuantity(item.id, 1)}
-                                className="w-6 h-full flex items-center justify-center text-gray-500 active:bg-gray-100 shrink-0"
+                                className="w-10 h-full flex items-center justify-center bg-zinc-100 active:bg-zinc-200 text-zinc-900 border-l border-zinc-300 shrink-0"
+                                aria-label="Збільшити кількість"
                               >
-                                <Plus className="w-3 h-3" />
+                                <Plus className="w-4 h-4 stroke-[2.5]" />
                               </button>
                             </div>
                           </div>

@@ -232,7 +232,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
               {/* Size tap grid */}
               {product.inStock && (
                 <>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {[...product.sizes].sort((a, b) => Number(a) - Number(b)).map((size) => {
                       const val = row[size] || 0;
                       const isActive = val > 0;
@@ -241,7 +241,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                           <div
                             key={size}
                             onClick={() => openAccessModal('register')}
-                            className="py-2 rounded-xl border border-gray-200 bg-gray-50 text-center text-xs font-bold text-gray-500"
+                            className="py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-center text-xs font-bold text-gray-500"
                           >
                             {size}
                           </div>
@@ -254,7 +254,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                           className={cn(
                             'rounded-xl border transition-all overflow-hidden select-none',
                             isActive
-                              ? 'border-emerald-500 bg-emerald-50 shadow-sm'
+                              ? 'border-zinc-900 bg-zinc-50 shadow-xs'
                               : 'border-gray-200 bg-gray-50/70'
                           )}
                         >
@@ -262,37 +262,42 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                             <button
                               type="button"
                               onClick={() => bumpQty(product.id, size, 1)}
-                              className="w-full py-2.5 flex flex-col items-center justify-center active:scale-95 transition-transform"
+                              className="w-full py-3 flex items-center justify-between px-3 active:bg-gray-100 transition-colors"
                             >
-                              <span className="text-sm font-extrabold text-gray-900 leading-none">
+                              <span className="text-sm font-extrabold text-gray-900 tabular-nums">
                                 {size}
                               </span>
-                              <span className="text-[10px] text-gray-400 font-semibold mt-0.5">
-                                +1
+                              <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-zinc-300 text-zinc-900">
+                                <Plus className="w-4 h-4 stroke-[2.5]" />
                               </span>
                             </button>
                           ) : (
-                            <div className="flex flex-col items-center py-1 px-1">
-                              <span className="text-[10px] font-bold text-emerald-700 leading-none mb-1">
-                                р. {size}
-                              </span>
-                              <div className="flex items-center justify-between w-full gap-0.5">
+                            <div className="flex flex-col p-1.5 gap-1.5">
+                              <div className="flex items-center justify-between px-1">
+                                <span className="text-[11px] font-bold uppercase text-zinc-400">
+                                  Розмір
+                                </span>
+                                <span className="text-sm font-black text-zinc-950 tabular-nums">
+                                  {size}
+                                </span>
+                              </div>
+                              <div className="flex items-center border border-zinc-300 rounded-xl bg-white h-10 w-full overflow-hidden">
                                 <button
                                   type="button"
                                   onClick={() => bumpQty(product.id, size, -1)}
-                                  className="w-7 h-7 rounded-lg bg-white border border-emerald-200 flex items-center justify-center text-emerald-800 active:scale-90"
+                                  className="w-10 h-full bg-zinc-100 active:bg-zinc-200 border-r border-zinc-300 flex items-center justify-center text-zinc-900 shrink-0"
                                 >
-                                  <Minus className="w-3.5 h-3.5" />
+                                  <Minus className="w-4 h-4 stroke-[2.5]" />
                                 </button>
-                                <span className="text-xs font-black text-emerald-950 min-w-[18px] text-center tabular-nums">
+                                <span className="flex-1 text-sm font-black text-zinc-950 text-center tabular-nums">
                                   {val}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => bumpQty(product.id, size, 1)}
-                                  className="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white active:scale-90"
+                                  className="w-10 h-full bg-zinc-900 active:bg-black border-l border-zinc-900 flex items-center justify-center text-white shrink-0"
                                 >
-                                  <Plus className="w-3.5 h-3.5" />
+                                  <Plus className="w-4 h-4 stroke-[2.5]" />
                                 </button>
                               </div>
                             </div>
