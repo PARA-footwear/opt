@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -59,7 +59,69 @@ export const ProductModal = ({
     }
   }, [activeImage]);
 
-  const sortedSizes = [...product.sizes].sort((a, b) => Number(a) - Number(b));
+  const sortedSizes = useMemo(
+    () => [...product.sizes].sort((a, b) => Number(a) - Number(b)),
+    [product.sizes]
+  );
+
+  const sizePresets = useMemo(() => {
+    const len = sortedSizes.length;
+    const midIndices = new Set<number>();
+    if (len >= 3) {
+      if (len % 2 === 0) {
+        midIndices.add(len / 2 - 1);
+        midIndices.add(len / 2);
+      } else {
+        midIndices.add(Math.floor(len / 2));
+      }
+    }
+
+    const formatTooltip = (entries: [string, number][]) =>
+      entries.map(([sz, qty]) => `${sz}:${qty}`).join(', ');
+
+    // 1. Класична ростовка: крайні та проміжні +1, центральні 1–2 розміри +2
+    const rostovkaEntries: [string, number][] = sortedSizes.map((sz, idx) => [
+      sz,
+      midIndices.has(idx) ? 2 : 1,
+    ]);
+    const rostovkaMap = Object.fromEntries(rostovkaEntries);
+    const rostovkaTotal = rostovkaEntries.reduce((sum, [, q]) => sum + q, 0);
+
+    // 2. Ходові: без крайніх (тільки якщо розмірів >= 4), центральні +2, інші середні +1
+    const popularEntries: [string, number][] =
+      len >= 4
+        ? sortedSizes
+            .slice(1, -1)
+            .map((sz, i) => [sz, midIndices.has(i + 1) ? 2 : 1] as [string, number])
+        : [];
+    const popularMap = Object.fromEntries(popularEntries);
+    const popularTotal = popularEntries.reduce((sum, [, q]) => sum + q, 0);
+
+    // 3. По 1 парі кожного доступного розміру
+    const oneEachEntries: [string, number][] = sortedSizes.map((sz) => [sz, 1]);
+    const oneEachMap = Object.fromEntries(oneEachEntries);
+
+    return {
+      rostovka: {
+        map: rostovkaMap,
+        total: rostovkaTotal,
+        tooltip: formatTooltip(rostovkaEntries),
+      },
+      popular:
+        len >= 4
+          ? {
+              map: popularMap,
+              total: popularTotal,
+              tooltip: formatTooltip(popularEntries),
+            }
+          : null,
+      oneEach: {
+        map: oneEachMap,
+        total: len,
+        tooltip: formatTooltip(oneEachEntries),
+      },
+    };
+  }, [sortedSizes]);
 
   const sizeChartRows = sortedSizes
     .map((sz) => {
@@ -119,12 +181,12 @@ export const ProductModal = ({
       .reduce((acc, item) => acc + item.quantity, 0);
   };
 
-  const handleAddAllSizes = () => {
+  const applyPreset = (presetMap: Record<string, number>) => {
     setIndividualQuantities((prev) => {
       const next = { ...prev };
-      product.sizes.forEach((size) => {
-        next[size] = (next[size] || 0) + 1;
-      });
+      for (const [size, delta] of Object.entries(presetMap)) {
+        next[size] = Math.min(999, (next[size] || 0) + delta);
+      }
       return next;
     });
   };
@@ -592,32 +654,57 @@ export const ProductModal = ({
                     <label className="text-[11px] font-bold uppercase text-gray-400 tracking-wider whitespace-nowrap">
                       Оберіть розміри
                     </label>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={handleAddAllSizes}
-                        disabled={!product.inStock}
-                        className="bg-green-600 hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg text-[11px] text-white uppercase font-bold tracking-wide transition-all shadow-sm active:scale-95 whitespace-nowrap"
-                        title="Додати по 1 парі кожного розміру"
-                      >
-                        + Ростовка
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setIndividualQuantities(
-                            product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {})
-                          )
-                        }
-                        disabled={!product.inStock || totalPairsSelected === 0}
-                        className="bg-red-50 hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg text-[11px] text-red-600 uppercase font-bold tracking-wide transition-all active:scale-95 whitespace-nowrap"
-                      >
-                        Очистити
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIndividualQuantities(
+                          product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {})
+                        )
+                      }
+                      disabled={!product.inStock || totalPairsSelected === 0}
+                      className="text-xs font-medium text-zinc-400 hover:text-zinc-900 disabled:opacity-35 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                    >
+                      Очистити
+                    </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  {sortedSizes.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => applyPreset(sizePresets.rostovka.map)}
+                        disabled={!product.inStock}
+                        title={sizePresets.rostovka.tooltip}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 hover:border-zinc-900 text-zinc-900 text-xs font-semibold transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap tabular-nums"
+                      >
+                        + Ростовка ({sizePresets.rostovka.total})
+                      </button>
+
+                      {sizePresets.popular && (
+                        <button
+                          type="button"
+                          onClick={() => applyPreset(sizePresets.popular!.map)}
+                          disabled={!product.inStock}
+                          title={sizePresets.popular.tooltip}
+                          className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 hover:border-zinc-900 text-zinc-900 text-xs font-semibold transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap tabular-nums"
+                        >
+                          + Ходові ({sizePresets.popular.total})
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => applyPreset(sizePresets.oneEach.map)}
+                        disabled={!product.inStock}
+                        title={sizePresets.oneEach.tooltip}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 hover:border-zinc-900 text-zinc-900 text-xs font-semibold transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                      >
+                        + По 1 парі
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col w-fit max-w-full border border-gray-200/80 rounded-2xl overflow-hidden bg-white">
                     {sortedSizes.map((size) => {
                       const inCart = getInCartCount(size);
                       const current = individualQuantities[size] || 0;
@@ -627,39 +714,32 @@ export const ProductModal = ({
                         <div
                           key={size}
                           className={cn(
-                            'rounded-xl border p-2 transition-all flex flex-col gap-1.5',
+                            'flex items-center gap-4 sm:gap-5 px-3 py-1.5 border-b border-gray-100 last:border-b-0 transition-colors',
                             !product.inStock
-                              ? 'opacity-55 bg-gray-50 border-gray-100'
+                              ? 'opacity-55 bg-gray-50/50'
                               : isSelected
-                              ? 'border-zinc-900 bg-zinc-900/[0.03] shadow-xs'
-                              : 'border-gray-200/80 bg-gray-50/70 hover:border-gray-300'
+                              ? 'bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]'
+                              : 'bg-white hover:bg-gray-50/60'
                           )}
                         >
                           <button
                             type="button"
                             disabled={!product.inStock}
                             onClick={() => updateIndividualQty(size, 1)}
-                            className="flex items-baseline justify-between gap-1 text-left disabled:cursor-not-allowed group"
+                            className="flex items-baseline gap-1.5 min-w-[104px] text-left disabled:cursor-not-allowed shrink-0"
                             title="Натисніть, щоб додати +1 пару"
                           >
-                            <div className="flex items-baseline gap-1.5 min-w-0">
-                              <span className="text-sm font-extrabold text-gray-900 tabular-nums">
-                                {size}
-                              </span>
-                              {cmLabel && (
-                                <span className="text-[11px] font-medium text-zinc-500 tabular-nums truncate">
-                                  {cmLabel}
-                                </span>
-                              )}
-                            </div>
-                            {inCart > 0 && (
-                              <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded-md font-bold tabular-nums shrink-0 leading-none">
-                                +{inCart}
+                            <span className="text-sm font-extrabold text-gray-900 tabular-nums w-6">
+                              {size}
+                            </span>
+                            {cmLabel && (
+                              <span className="text-xs font-medium text-zinc-400 tabular-nums whitespace-nowrap">
+                                {cmLabel}
                               </span>
                             )}
                           </button>
 
-                          <div className="flex items-center border border-gray-200 rounded-lg bg-white overflow-hidden h-8">
+                          <div className="flex items-center border border-gray-200 rounded-lg bg-white overflow-hidden h-8 shrink-0">
                             <button
                               type="button"
                               onClick={() => updateIndividualQty(size, -1)}
@@ -683,7 +763,7 @@ export const ProductModal = ({
                               onChange={(e) => updateIndividualQty(size, e.target.value)}
                               placeholder="0"
                               className={cn(
-                                'w-full min-w-0 h-full text-center font-bold text-sm outline-none bg-transparent tabular-nums disabled:cursor-not-allowed',
+                                'w-11 h-full text-center font-bold text-sm outline-none bg-transparent tabular-nums disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                                 current > 0 ? 'text-black' : 'text-gray-400'
                               )}
                             />
@@ -696,6 +776,15 @@ export const ProductModal = ({
                               <Plus className={cn('w-3.5 h-3.5', !product.inStock ? 'text-gray-200' : 'text-gray-700')} />
                             </button>
                           </div>
+
+                          {inCart > 0 && (
+                            <span
+                              className="text-[10px] bg-zinc-900 text-white px-1.5 py-0.5 rounded-md font-bold tabular-nums shrink-0 leading-none"
+                              title={`У кошику вже ${inCart}`}
+                            >
+                              +{inCart}
+                            </span>
+                          )}
                         </div>
                       );
                     })}
