@@ -344,9 +344,9 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
 
       {/* DESKTOP VIEW: Fast spreadsheet matrix table */}
       <div className="hidden md:block bg-white border border-gray-200 rounded-3xl shadow-sm overflow-clip">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto lg:overflow-x-visible">
           <table className="w-full border-collapse text-sm">
-            <thead className="sticky top-16 z-20">
+            <thead className="sticky top-0 lg:top-16 z-20">
               <tr className="bg-zinc-950 text-white text-[11px] uppercase tracking-wider">
                 <th className="py-3 px-4 text-left font-bold min-w-[210px]">Модель</th>
                 <th className="py-3 px-3 text-right font-bold whitespace-nowrap">Ціна</th>
