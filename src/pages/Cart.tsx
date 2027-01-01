@@ -422,8 +422,8 @@ export const Cart = ({
 
           {step === 'cart' ? (
             <div className="space-y-4">
-              {/* MOBILE: Compact cards with 3-column size tiles */}
-              <div className="md:hidden space-y-3">
+              {/* MOBILE / TABLET: Compact cards with thumb-friendly size tiles */}
+              <div className="lg:hidden space-y-3">
                 {Object.entries(groupedItems).map(([productId, group]) => {
                   const groupTotal =
                     Math.round(group.items.reduce((sum, i) => sum + i.price * i.quantity, 0) * 100) /
@@ -514,7 +514,7 @@ export const Cart = ({
                         </div>
                       </div>
 
-                      <div className="p-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div className="p-2.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                         {sortedGroupItems.map((item) => (
                           <div
                             key={item.id}
@@ -571,7 +571,7 @@ export const Cart = ({
               </div>
 
               {/* DESKTOP: Compact matrix table (models × sizes) */}
-              <div className="hidden md:block bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
+              <div className="hidden lg:block bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-sm">
                     <thead>

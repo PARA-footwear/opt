@@ -140,8 +140,8 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* MOBILE VIEW: Thumb-friendly compact cards (no horizontal scroll) */}
-      <div className="md:hidden space-y-3">
+      {/* MOBILE / TABLET VIEW: Thumb-friendly compact cards (no horizontal scroll) */}
+      <div className="lg:hidden space-y-3">
         {products.map((product) => {
           const effPrice = getEffectivePrice(product.price, vipDiscount);
           const row = quantities[product.id] || {};
@@ -232,7 +232,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
               {/* Size tap grid */}
               {product.inStock && (
                 <>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                     {[...product.sizes].sort((a, b) => Number(a) - Number(b)).map((size) => {
                       const val = row[size] || 0;
                       const isActive = val > 0;
@@ -369,10 +369,10 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
       </div>
 
       {/* DESKTOP VIEW: Fast spreadsheet matrix table */}
-      <div className="hidden md:block bg-white border border-gray-200 rounded-3xl shadow-sm overflow-clip">
-        <div className="overflow-x-auto lg:overflow-x-visible">
+      <div className="hidden lg:block bg-white border border-gray-200 rounded-3xl shadow-sm overflow-clip">
+        <div className="overflow-x-visible">
           <table className="w-full border-collapse text-sm">
-            <thead className="sticky top-0 lg:top-16 z-20">
+            <thead className="sticky top-16 z-20">
               <tr className="bg-zinc-950 text-white text-[11px] uppercase tracking-wider">
                 <th className="py-3 px-4 text-left font-bold min-w-[210px]">Модель</th>
                 <th className="py-3 px-3 text-right font-bold whitespace-nowrap">Ціна</th>

@@ -609,16 +609,16 @@ export const ProductModal = ({
                             )}
                           </button>
 
-                          <div className="flex items-center border border-zinc-300 md:border-gray-200 rounded-xl md:rounded-lg bg-white overflow-hidden h-10 md:h-8 shrink-0">
+                          <div className="flex items-center border border-zinc-300 lg:border-gray-200 rounded-xl lg:rounded-lg bg-white overflow-hidden h-10 lg:h-8 shrink-0">
                             <button
                               type="button"
                               onClick={() => updateIndividualQty(size, -1)}
-                              className="w-10 md:w-8 h-full flex items-center justify-center bg-zinc-100 md:bg-white hover:bg-gray-100 active:bg-zinc-200 transition-colors border-r border-zinc-300 md:border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                              className="w-10 lg:w-8 h-full flex items-center justify-center bg-zinc-100 lg:bg-white hover:bg-gray-100 active:bg-zinc-200 transition-colors border-r border-zinc-300 lg:border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                               disabled={!product.inStock || current === 0}
                             >
                               <Minus
                                 className={cn(
-                                  'w-4 h-4 stroke-[2.5] md:w-3.5 md:h-3.5 md:stroke-2',
+                                  'w-4 h-4 stroke-[2.5] lg:w-3.5 lg:h-3.5 lg:stroke-2',
                                   !product.inStock || current === 0 ? 'text-gray-300' : 'text-zinc-900'
                                 )}
                               />
@@ -633,7 +633,7 @@ export const ProductModal = ({
                               onChange={(e) => updateIndividualQty(size, e.target.value)}
                               placeholder="0"
                               className={cn(
-                                'w-12 md:w-11 h-full text-center font-extrabold md:font-bold text-sm outline-none bg-white tabular-nums disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                                'w-12 lg:w-11 h-full text-center font-extrabold lg:font-bold text-sm outline-none bg-white tabular-nums disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                                 current > 0 ? 'text-black' : 'text-gray-400'
                               )}
                             />
@@ -641,11 +641,11 @@ export const ProductModal = ({
                               type="button"
                               onClick={() => updateIndividualQty(size, 1)}
                               disabled={!product.inStock}
-                              className="w-10 md:w-8 h-full flex items-center justify-center bg-zinc-100 md:bg-white hover:bg-gray-100 active:bg-zinc-200 transition-colors border-l border-zinc-300 md:border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                              className="w-10 lg:w-8 h-full flex items-center justify-center bg-zinc-100 lg:bg-white hover:bg-gray-100 active:bg-zinc-200 transition-colors border-l border-zinc-300 lg:border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                             >
                               <Plus
                                 className={cn(
-                                  'w-4 h-4 stroke-[2.5] md:w-3.5 md:h-3.5 md:stroke-2',
+                                  'w-4 h-4 stroke-[2.5] lg:w-3.5 lg:h-3.5 lg:stroke-2',
                                   !product.inStock ? 'text-gray-300' : 'text-zinc-900'
                                 )}
                               />
