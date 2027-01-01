@@ -24,6 +24,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { getEffectivePrice, formatUSD } from '../lib/pricing';
 import { getRecommendedFootCm } from '../lib/lastPresets';
+import { ImageLightbox } from './ImageLightbox';
 
 export const ProductModal = ({
   product,
@@ -250,90 +251,15 @@ export const ProductModal = ({
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 md:p-4">
       <AnimatePresence>
         {isZoomed && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center p-4 touch-none"
-          >
-            <div className="absolute inset-0 cursor-zoom-out" onClick={() => setIsZoomed(false)} />
-
-            {product.images.length > 1 && (
-              <>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    prevImage();
-                  }}
-                  className="hidden md:flex fixed left-4 lg:left-12 top-1/2 -translate-y-1/2 p-5 bg-white/10 hover:bg-white/20 rounded-full text-white transition-all z-[210] group backdrop-blur-sm border border-white/10"
-                >
-                  <ChevronLeft className="w-10 h-10 group-hover:-translate-x-1 transition-transform" />
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    nextImage();
-                  }}
-                  className="hidden md:flex fixed right-4 lg:right-12 top-1/2 -translate-y-1/2 p-5 bg-white/10 hover:bg-white/20 rounded-full text-white transition-all z-[210] group backdrop-blur-sm border border-white/10"
-                >
-                  <ChevronRight className="w-10 h-10 group-hover:translate-x-1 transition-transform" />
-                </button>
-              </>
-            )}
-
-            <motion.div
-              drag="x"
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.2}
-              onDragEnd={(_, info) => {
-                if (product.images.length <= 1) return;
-                if (info.offset.x < -50) nextImage();
-                else if (info.offset.x > 50) prevImage();
-              }}
-              className="relative z-10 w-full h-full flex items-center justify-center cursor-grab active:cursor-grabbing px-8 md:px-20 lg:px-40"
-            >
-              <motion.img
-                key={activeImage}
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.9, opacity: 0 }}
-                src={product.images[activeImage]}
-                alt={product.name}
-                className="max-w-full max-h-[85vh] md:max-h-[90vh] w-auto h-auto object-contain shadow-2xl rounded-sm"
-                referrerPolicy="no-referrer"
-              />
-
-              {product.images.length > 1 && (
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2">
-                  <div className="flex gap-2">
-                    {product.images.map((_, idx) => (
-                      <button
-                        key={idx}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveImage(idx);
-                        }}
-                        className={cn(
-                          'w-2 h-2 rounded-full transition-all',
-                          activeImage === idx ? 'bg-white w-8' : 'bg-white/30 hover:bg-white/50'
-                        )}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-white/60 text-xs font-bold tracking-widest uppercase">
-                    {activeImage + 1} / {product.images.length}
-                  </span>
-                </div>
-              )}
-            </motion.div>
-
-            <button
-              className="absolute top-6 right-6 p-3 bg-white/10 hover:bg-white/20 rounded-full text-white transition-colors z-20"
-              onClick={() => setIsZoomed(false)}
-            >
-              <X className="w-7 h-7" />
-            </button>
-          </motion.div>
+          <ImageLightbox
+            images={product.images}
+            activeImage={activeImage}
+            alt={product.name}
+            onChangeImage={setActiveImage}
+            onNext={nextImage}
+            onPrev={prevImage}
+            onClose={() => setIsZoomed(false)}
+          />
         )}
       </AnimatePresence>
 
