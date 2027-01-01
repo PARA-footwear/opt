@@ -448,8 +448,8 @@ export const ProductModal = ({
           </div>
 
           {/* Product Details */}
-          <div className="p-5 md:p-7 flex flex-col min-w-0 md:h-full md:overflow-y-auto">
-            <div className="mb-6">
+          <div className="p-5 md:p-6 flex flex-col min-w-0 md:h-full md:overflow-y-auto">
+            <div className="mb-4">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-block px-2 py-1 bg-gray-100 text-gray-500 text-[10px] font-bold uppercase tracking-widest rounded-md">
                   {product.category}
@@ -587,73 +587,89 @@ export const ProductModal = ({
 
             {canOrder ? (
               <>
-                <div className="flex-1 space-y-4">
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                    <label className="text-[10px] md:text-xs font-bold uppercase text-gray-400 tracking-widest">
+                <div className="flex-1 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-bold uppercase text-gray-400 tracking-wider whitespace-nowrap">
                       Оберіть розміри
                     </label>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
+                        type="button"
                         onClick={handleAddAllSizes}
                         disabled={!product.inStock}
-                        className="bg-green-600 hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg text-[10px] md:text-xs text-white uppercase font-bold tracking-wider transition-all shadow-sm active:scale-95"
+                        className="bg-green-600 hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg text-[11px] text-white uppercase font-bold tracking-wide transition-all shadow-sm active:scale-95 whitespace-nowrap"
+                        title="Додати по 1 парі кожного розміру"
                       >
-                        + Ростовка (всі)
+                        + Ростовка
                       </button>
                       <button
+                        type="button"
                         onClick={() =>
                           setIndividualQuantities(
                             product.sizes.reduce((acc, size) => ({ ...acc, [size]: 0 }), {})
                           )
                         }
-                        disabled={!product.inStock}
-                        className="bg-red-50 hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg text-[10px] md:text-xs text-red-600 uppercase font-bold tracking-wider transition-all active:scale-95"
+                        disabled={!product.inStock || totalPairsSelected === 0}
+                        className="bg-red-50 hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg text-[11px] text-red-600 uppercase font-bold tracking-wide transition-all active:scale-95 whitespace-nowrap"
                       >
                         Очистити
                       </button>
                     </div>
                   </div>
 
-                  <div className="grid gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {sortedSizes.map((size) => {
                       const inCart = getInCartCount(size);
                       const current = individualQuantities[size] || 0;
                       const cmLabel = product.sizeChart?.[size];
+                      const isSelected = current > 0;
                       return (
                         <div
                           key={size}
                           className={cn(
-                            'flex items-center justify-between p-3 bg-gray-50 rounded-2xl border border-gray-100 transition-all gap-3',
-                            product.inStock ? 'hover:border-gray-200' : 'opacity-60'
+                            'rounded-xl border p-2 transition-all flex flex-col gap-1.5',
+                            !product.inStock
+                              ? 'opacity-55 bg-gray-50 border-gray-100'
+                              : isSelected
+                              ? 'border-zinc-900 bg-zinc-900/[0.03] shadow-xs'
+                              : 'border-gray-200/80 bg-gray-50/70 hover:border-gray-300'
                           )}
                         >
-                          <div className="flex flex-col min-w-0 flex-1">
-                            <div className="flex items-center flex-wrap gap-2">
-                              <span className="text-sm md:text-base font-bold text-gray-900 tabular-nums">
+                          <button
+                            type="button"
+                            disabled={!product.inStock}
+                            onClick={() => updateIndividualQty(size, 1)}
+                            className="flex items-baseline justify-between gap-1 text-left disabled:cursor-not-allowed group"
+                            title="Натисніть, щоб додати +1 пару"
+                          >
+                            <div className="flex items-baseline gap-1.5 min-w-0">
+                              <span className="text-sm font-extrabold text-gray-900 tabular-nums">
                                 {size}
                               </span>
                               {cmLabel && (
-                                <span className="text-xs font-medium text-zinc-500 tabular-nums">
-                                  ({cmLabel})
-                                </span>
-                              )}
-                              {inCart > 0 && (
-                                <span className="text-[10px] bg-black text-white px-2 py-0.5 rounded-full font-bold tabular-nums">
-                                  у кошику: {inCart}
+                                <span className="text-[11px] font-medium text-zinc-500 tabular-nums truncate">
+                                  {cmLabel}
                                 </span>
                               )}
                             </div>
-                          </div>
-                          <div className="flex items-center border border-gray-200 rounded-xl bg-white shadow-sm shrink-0 overflow-hidden">
+                            {inCart > 0 && (
+                              <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded-md font-bold tabular-nums shrink-0 leading-none">
+                                +{inCart}
+                              </span>
+                            )}
+                          </button>
+
+                          <div className="flex items-center border border-gray-200 rounded-lg bg-white overflow-hidden h-8">
                             <button
+                              type="button"
                               onClick={() => updateIndividualQty(size, -1)}
-                              className="p-2.5 hover:bg-gray-50 transition-colors border-r border-gray-100 disabled:cursor-not-allowed"
+                              className="w-8 h-full flex items-center justify-center hover:bg-gray-50 active:bg-gray-100 transition-colors border-r border-gray-100 disabled:cursor-not-allowed shrink-0"
                               disabled={!product.inStock || current === 0}
                             >
                               <Minus
                                 className={cn(
-                                  'w-4 h-4',
-                                  !product.inStock || current === 0 ? 'text-gray-200' : 'text-gray-600'
+                                  'w-3.5 h-3.5',
+                                  !product.inStock || current === 0 ? 'text-gray-200' : 'text-gray-700'
                                 )}
                               />
                             </button>
@@ -667,16 +683,17 @@ export const ProductModal = ({
                               onChange={(e) => updateIndividualQty(size, e.target.value)}
                               placeholder="0"
                               className={cn(
-                                'w-12 text-center font-bold text-sm outline-none bg-transparent tabular-nums disabled:cursor-not-allowed',
+                                'w-full min-w-0 h-full text-center font-bold text-sm outline-none bg-transparent tabular-nums disabled:cursor-not-allowed',
                                 current > 0 ? 'text-black' : 'text-gray-400'
                               )}
                             />
                             <button
+                              type="button"
                               onClick={() => updateIndividualQty(size, 1)}
                               disabled={!product.inStock}
-                              className="p-2.5 hover:bg-gray-50 transition-colors border-l border-gray-100 disabled:cursor-not-allowed"
+                              className="w-8 h-full flex items-center justify-center hover:bg-gray-50 active:bg-gray-100 transition-colors border-l border-gray-100 disabled:cursor-not-allowed shrink-0"
                             >
-                              <Plus className={cn('w-4 h-4', !product.inStock ? 'text-gray-200' : 'text-gray-600')} />
+                              <Plus className={cn('w-3.5 h-3.5', !product.inStock ? 'text-gray-200' : 'text-gray-700')} />
                             </button>
                           </div>
                         </div>
@@ -685,11 +702,11 @@ export const ProductModal = ({
                   </div>
                 </div>
 
-                <div className="mt-6 space-y-3">
+                <div className="sticky bottom-0 bg-white pt-3 pb-1 mt-4 border-t border-gray-100 space-y-2">
                   <button
                     onClick={handleAdd}
                     disabled={totalPairsSelected === 0 || !product.inStock}
-                    className="w-full bg-black hover:bg-gray-800 text-white py-4 rounded-2xl font-bold transition-all shadow-lg shadow-gray-200 disabled:opacity-50 disabled:shadow-none text-sm md:text-base tabular-nums"
+                    className="w-full bg-black hover:bg-gray-800 text-white py-3.5 rounded-2xl font-bold transition-all shadow-lg shadow-gray-200 disabled:opacity-50 disabled:shadow-none text-sm md:text-base tabular-nums"
                   >
                     {!product.inStock
                       ? 'Немає в наявності'
@@ -701,7 +718,7 @@ export const ProductModal = ({
                   </button>
                   <button
                     onClick={onClose}
-                    className="w-full py-2 text-gray-400 hover:text-gray-600 text-xs md:text-sm font-medium transition-all"
+                    className="w-full py-1.5 text-gray-400 hover:text-gray-600 text-xs font-medium transition-all md:hidden"
                   >
                     Закрити
                   </button>
