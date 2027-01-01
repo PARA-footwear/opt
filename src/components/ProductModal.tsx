@@ -48,6 +48,16 @@ export const ProductModal = ({
   const [isZoomed, setIsZoomed] = useState(false);
   const [showSizeChart, setShowSizeChart] = useState(false);
   const tapStartPos = useRef({ x: 0, y: 0 });
+  const thumbsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = thumbsRef.current;
+    if (!container) return;
+    const activeBtn = container.children[activeImage] as HTMLElement | undefined;
+    if (activeBtn) {
+      activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [activeImage]);
 
   const sortedSizes = [...product.sizes].sort((a, b) => Number(a) - Number(b));
 
@@ -277,7 +287,7 @@ export const ProductModal = ({
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="bg-white rounded-3xl w-full max-w-4xl overflow-hidden relative shadow-2xl overscroll-contain"
+        className="bg-white rounded-3xl w-full max-w-6xl xl:max-w-[1360px] overflow-hidden relative shadow-2xl overscroll-contain"
       >
         <div className="absolute top-4 right-4 flex items-center gap-1.5 z-10">
           {isAdmin && (
@@ -315,12 +325,12 @@ export const ProductModal = ({
           </button>
         </div>
 
-        <div className="grid md:grid-cols-2 max-h-[90vh] overflow-y-auto md:overflow-hidden overflow-x-hidden">
+        <div className="grid md:grid-cols-[minmax(0,1.45fr)_minmax(360px,420px)] lg:grid-cols-[minmax(0,1.7fr)_440px] max-h-[92vh] md:h-[min(90vh,880px)] overflow-y-auto md:overflow-hidden overflow-x-hidden">
           {/* Gallery */}
-          <div className="bg-white flex flex-col relative group/gallery border-b md:border-b-0 md:border-r border-gray-100 w-full overflow-hidden">
-            <div className="relative w-full">
+          <div className="bg-white flex flex-col relative group/gallery border-b md:border-b-0 md:border-r border-gray-100 w-full md:h-full md:min-h-0 overflow-hidden">
+            <div className="relative w-full md:flex-1 md:min-h-0 flex items-center justify-center">
               <motion.div
-                className="w-full aspect-square md:aspect-[4/5] overflow-hidden flex items-center justify-center p-2 md:p-4 relative cursor-zoom-in touch-pan-y"
+                className="w-full aspect-square md:aspect-auto md:h-full overflow-hidden flex items-center justify-center p-2 md:p-4 relative cursor-zoom-in touch-pan-y"
                 onPanEnd={(_, info) => {
                   if (product.images.length <= 1) return;
                   if (info.offset.x < -50) nextImage();
@@ -346,14 +356,22 @@ export const ProductModal = ({
                     transition={{ duration: 0.2 }}
                     src={product.images[activeImage]}
                     alt={product.name}
-                    className="max-w-full max-h-full object-contain"
+                    className="w-full h-full object-contain"
                     referrerPolicy="no-referrer"
                   />
                 </AnimatePresence>
 
-                <div className="absolute top-4 left-4 p-2 bg-white/80 rounded-full opacity-0 group-hover/gallery:opacity-100 transition-opacity">
-                  <ZoomIn className="w-5 h-5 text-gray-600" />
+                <div className="absolute top-4 left-4 flex items-center gap-2">
+                  <div className="p-2 bg-white/85 rounded-full opacity-0 group-hover/gallery:opacity-100 transition-opacity shadow-sm border border-gray-100">
+                    <ZoomIn className="w-5 h-5 text-gray-600" />
+                  </div>
                 </div>
+
+                {product.images.length > 1 && (
+                  <div className="hidden md:flex absolute bottom-3 right-4 px-2.5 py-1 rounded-full bg-black/65 text-white text-[11px] font-bold tabular-nums pointer-events-none">
+                    {activeImage + 1} / {product.images.length}
+                  </div>
+                )}
               </motion.div>
 
               {product.images.length > 1 && (
@@ -398,17 +416,31 @@ export const ProductModal = ({
             </div>
 
             {product.images.length > 1 && (
-              <div className="p-3 md:p-4 flex gap-2 overflow-x-auto no-scrollbar bg-white border-t border-gray-100">
+              <div
+                ref={thumbsRef}
+                onWheel={(e) => {
+                  const el = thumbsRef.current;
+                  if (!el || el.scrollWidth <= el.clientWidth) return;
+                  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                    e.preventDefault();
+                    el.scrollLeft += e.deltaY;
+                  }
+                }}
+                className="p-2.5 md:px-4 md:py-3 flex md:flex-wrap md:justify-center gap-2 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:max-h-[156px] bg-white border-t border-gray-100 shrink-0"
+              >
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => setActiveImage(idx)}
                     className={cn(
-                      'w-12 h-12 md:w-14 md:h-14 rounded-lg overflow-hidden border-2 transition-all flex-shrink-0 flex items-center justify-center bg-white',
-                      activeImage === idx ? 'border-black' : 'border-transparent'
+                      'w-12 h-12 md:w-14 md:h-14 lg:w-16 lg:h-16 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 flex items-center justify-center bg-white',
+                      activeImage === idx
+                        ? 'border-black ring-1 ring-black/15 opacity-100'
+                        : 'border-gray-200 hover:border-gray-400 opacity-75 hover:opacity-100'
                     )}
                   >
-                    <img src={img} className="max-w-full max-h-full object-contain" referrerPolicy="no-referrer" />
+                    <img src={img} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
                   </button>
                 ))}
               </div>
@@ -416,7 +448,7 @@ export const ProductModal = ({
           </div>
 
           {/* Product Details */}
-          <div className="p-5 md:p-8 flex flex-col min-w-0 md:max-h-[90vh] md:overflow-y-auto">
+          <div className="p-5 md:p-7 flex flex-col min-w-0 md:h-full md:overflow-y-auto">
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-block px-2 py-1 bg-gray-100 text-gray-500 text-[10px] font-bold uppercase tracking-widest rounded-md">
