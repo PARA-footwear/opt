@@ -24,6 +24,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { getEffectivePrice, formatUSD } from '../lib/pricing';
 import { getRecommendedFootCm } from '../lib/lastPresets';
+import { getSizePresets } from '../lib/sizePresets';
 import { ImageLightbox } from './ImageLightbox';
 
 export const ProductModal = ({
@@ -65,64 +66,7 @@ export const ProductModal = ({
     [product.sizes]
   );
 
-  const sizePresets = useMemo(() => {
-    const len = sortedSizes.length;
-    const midIndices = new Set<number>();
-    if (len >= 3) {
-      if (len % 2 === 0) {
-        midIndices.add(len / 2 - 1);
-        midIndices.add(len / 2);
-      } else {
-        midIndices.add(Math.floor(len / 2));
-      }
-    }
-
-    const formatTooltip = (entries: [string, number][]) =>
-      entries.map(([sz, qty]) => `${sz}:${qty}`).join(', ');
-
-    // 1. Класична ростовка: крайні та проміжні +1, центральні 1–2 розміри +2
-    const rostovkaEntries: [string, number][] = sortedSizes.map((sz, idx) => [
-      sz,
-      midIndices.has(idx) ? 2 : 1,
-    ]);
-    const rostovkaMap = Object.fromEntries(rostovkaEntries);
-    const rostovkaTotal = rostovkaEntries.reduce((sum, [, q]) => sum + q, 0);
-
-    // 2. Ходові: без крайніх (тільки якщо розмірів >= 4), центральні +2, інші середні +1
-    const popularEntries: [string, number][] =
-      len >= 4
-        ? sortedSizes
-            .slice(1, -1)
-            .map((sz, i) => [sz, midIndices.has(i + 1) ? 2 : 1] as [string, number])
-        : [];
-    const popularMap = Object.fromEntries(popularEntries);
-    const popularTotal = popularEntries.reduce((sum, [, q]) => sum + q, 0);
-
-    // 3. По 1 парі кожного доступного розміру
-    const oneEachEntries: [string, number][] = sortedSizes.map((sz) => [sz, 1]);
-    const oneEachMap = Object.fromEntries(oneEachEntries);
-
-    return {
-      rostovka: {
-        map: rostovkaMap,
-        total: rostovkaTotal,
-        tooltip: formatTooltip(rostovkaEntries),
-      },
-      popular:
-        len >= 4
-          ? {
-              map: popularMap,
-              total: popularTotal,
-              tooltip: formatTooltip(popularEntries),
-            }
-          : null,
-      oneEach: {
-        map: oneEachMap,
-        total: len,
-        tooltip: formatTooltip(oneEachEntries),
-      },
-    };
-  }, [sortedSizes]);
+  const sizePresets = useMemo(() => getSizePresets(sortedSizes), [sortedSizes]);
 
   const sizeChartRows = sortedSizes
     .map((sz) => {

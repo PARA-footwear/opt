@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShoppingCart, Layers, Lock, RotateCcw, Plus, Minus, X } from 'lucide-react';
+import { ShoppingCart, Lock, RotateCcw, Plus, Minus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn, pluralUk } from '@/src/lib/utils';
 import { AVAILABLE_SIZES, PRODUCT_BADGE_META, type CartItem, type Product } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/SettingsContext';
 import { getEffectivePrice, formatUSD } from '../lib/pricing';
+import { getSizePresets } from '../lib/sizePresets';
 
 interface QuickOrderTableProps {
   products: Product[];
@@ -51,13 +52,13 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
     });
   };
 
-  const addPackToRow = (product: Product) => {
+  const applyPresetToRow = (productId: string, presetMap: Record<string, number>) => {
     setQuantities((prev) => {
-      const current = { ...(prev[product.id] || {}) };
-      for (const s of product.sizes) {
-        current[s] = (current[s] || 0) + 1;
+      const current = { ...(prev[productId] || {}) };
+      for (const [size, delta] of Object.entries(presetMap)) {
+        current[size] = Math.min(999, (current[size] || 0) + delta);
       }
-      return { ...prev, [product.id]: current };
+      return { ...prev, [productId]: current };
     });
   };
 
@@ -302,39 +303,59 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                   </div>
 
                   {/* Quick row footer */}
-                  {canViewPrices && (
-                    <div className="flex items-center justify-between pt-1">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => addPackToRow(product)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 active:bg-zinc-800 text-white text-xs font-bold"
-                        >
-                          <Layers className="w-3.5 h-3.5" />+ Ростовка
-                        </button>
-                        {rowPairs > 0 && (
+                  {canViewPrices && (() => {
+                    const presets = getSizePresets(product.sizes);
+                    return (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => clearRow(product.id)}
-                            className="px-2.5 py-1.5 rounded-xl bg-gray-100 text-gray-500 text-xs font-bold"
+                            onClick={() => applyPresetToRow(product.id, presets.rostovka.map)}
+                            title={presets.rostovka.tooltip}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 active:border-zinc-900 text-zinc-900 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums"
                           >
-                            Скинути
+                            + Ростовка ({presets.rostovka.total})
                           </button>
+                          {presets.popular && (
+                            <button
+                              type="button"
+                              onClick={() => applyPresetToRow(product.id, presets.popular!.map)}
+                              title={presets.popular.tooltip}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 active:border-zinc-900 text-zinc-900 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums"
+                            >
+                              + Ходові ({presets.popular.total})
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => applyPresetToRow(product.id, presets.oneEach.map)}
+                            title={presets.oneEach.tooltip}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 active:border-zinc-900 text-zinc-900 text-xs font-semibold transition-colors whitespace-nowrap"
+                          >
+                            + По 1 парі
+                          </button>
+                        </div>
+
+                        {rowPairs > 0 && (
+                          <div className="flex items-center justify-between pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => clearRow(product.id)}
+                              className="text-xs font-medium text-zinc-400 active:text-zinc-900"
+                            >
+                              Очистити
+                            </button>
+                            <span className="text-xs font-black text-emerald-700 tabular-nums">
+                              {rowPairs} {pluralUk(rowPairs, ['пара', 'пари', 'пар'])}
+                              {typeof effPrice === 'number' && effPrice > 0
+                                ? ` • $${formatUSD(rowPairs * effPrice)}`
+                                : ' • ціна уточн.'}
+                            </span>
+                          </div>
                         )}
                       </div>
-
-                      {rowPairs > 0 && (
-                        <div className="text-right tabular-nums">
-                          <span className="text-xs font-black text-emerald-700">
-                            {rowPairs} {pluralUk(rowPairs, ['пара', 'пари', 'пар'])}
-                            {typeof effPrice === 'number' && effPrice > 0
-                              ? ` • $${formatUSD(rowPairs * effPrice)}`
-                              : ' • ціна уточн.'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    );
+                  })()}
                 </>
               )}
             </div>
@@ -355,7 +376,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     {s}
                   </th>
                 ))}
-                <th className="py-3 px-3 text-center font-bold whitespace-nowrap">Ростовка</th>
+                <th className="py-3 px-3 text-center font-bold whitespace-nowrap">Швидкий вибір</th>
                 <th className="py-3 px-3 text-right font-bold whitespace-nowrap">Разом</th>
               </tr>
             </thead>
@@ -473,28 +494,49 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                     })}
 
                     <td className="py-2 px-2 text-center">
-                      {product.inStock && canViewPrices ? (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => addPackToRow(product)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-black hover:text-white text-gray-700 text-[11px] font-bold transition-colors whitespace-nowrap"
-                            title="Додати +1 до кожного доступного розміру"
-                          >
-                            <Layers className="w-3.5 h-3.5" /> +1
-                          </button>
-                          {rowPairs > 0 && (
+                      {product.inStock && canViewPrices && product.sizes.length > 0 ? (() => {
+                        const presets = getSizePresets(product.sizes);
+                        return (
+                          <div className="inline-flex items-center justify-center flex-wrap xl:flex-nowrap gap-1">
                             <button
                               type="button"
-                              onClick={() => clearRow(product.id)}
-                              className="p-1.5 rounded-lg bg-gray-100 hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
-                              title="Скинути кількість у рядку"
+                              onClick={() => applyPresetToRow(product.id, presets.rostovka.map)}
+                              title={presets.rostovka.tooltip}
+                              className="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-zinc-900 text-zinc-900 text-[11px] font-semibold transition-colors active:scale-95 whitespace-nowrap tabular-nums"
                             >
-                              <X className="w-3.5 h-3.5" />
+                              + Ростовка ({presets.rostovka.total})
                             </button>
-                          )}
-                        </div>
-                      ) : (
+                            {presets.popular && (
+                              <button
+                                type="button"
+                                onClick={() => applyPresetToRow(product.id, presets.popular!.map)}
+                                title={presets.popular.tooltip}
+                                className="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-zinc-900 text-zinc-900 text-[11px] font-semibold transition-colors active:scale-95 whitespace-nowrap tabular-nums"
+                              >
+                                + Ходові ({presets.popular.total})
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => applyPresetToRow(product.id, presets.oneEach.map)}
+                              title={presets.oneEach.tooltip}
+                              className="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-zinc-900 text-zinc-900 text-[11px] font-semibold transition-colors active:scale-95 whitespace-nowrap"
+                            >
+                              + По 1
+                            </button>
+                            {rowPairs > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => clearRow(product.id)}
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-zinc-900 hover:bg-gray-100 transition-colors"
+                                title="Очистити рядок"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })() : (
                         <span className="text-gray-300">—</span>
                       )}
                     </td>
