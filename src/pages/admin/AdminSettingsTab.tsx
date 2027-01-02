@@ -100,10 +100,10 @@ export const AdminSettingsTab = () => {
   };
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <AdminDictionariesManager />
 
-      <form onSubmit={handleSave} className="space-y-6">
+      <form onSubmit={handleSave} className="max-w-3xl space-y-6">
       {/* Currency Rate */}
       <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm space-y-4">
         <h3 className="font-bold text-base text-gray-900">Курс долара (USD → UAH)</h3>

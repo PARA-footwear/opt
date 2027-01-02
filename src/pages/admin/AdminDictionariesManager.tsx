@@ -440,49 +440,98 @@ export const AdminDictionariesManager: React.FC = () => {
           </div>
         )}
 
-        {/* Existing Lasts List */}
-        <div className="grid sm:grid-cols-2 gap-2.5">
-          {shoeLasts.map((preset) => (
-            <div
-              key={preset.id}
-              className="border border-gray-200 rounded-2xl p-3.5 flex items-start justify-between gap-2 bg-gray-50/50"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center flex-wrap gap-1.5">
-                  <span className="font-extrabold text-sm text-gray-900">{preset.name}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-white border border-gray-200 text-[10px] font-bold text-gray-700 tabular-nums">
-                    {preset.sizes[0]}–{preset.sizes[preset.sizes.length - 1]}
-                  </span>
+        {/* Existing Lasts List — compact spreadsheet-style mini-tables */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 items-start">
+          {shoeLasts.map((preset) => {
+            const orderedSizes = sortSizes(preset.sizes);
+            return (
+              <div
+                key={preset.id}
+                className="border border-gray-200 rounded-2xl overflow-hidden bg-white shadow-xs hover:border-zinc-400 transition-colors"
+              >
+                <div className="px-3 py-2 bg-gray-50/90 border-b border-gray-200 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    {preset.modelsHint && (
+                      <p
+                        className="text-[10px] font-semibold text-zinc-500 truncate"
+                        title={preset.modelsHint}
+                      >
+                        {preset.modelsHint}
+                      </p>
+                    )}
+                    <div className="font-extrabold text-sm text-zinc-950 leading-tight truncate">
+                      {preset.name}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditLastForm(preset)}
+                      className="p-1 rounded-md hover:bg-white text-gray-500 hover:text-black transition-colors"
+                      title="Редагувати колодку"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteLast(preset)}
+                      className="p-1 rounded-md hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
+                      title="Видалити колодку"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-                {preset.modelsHint && (
-                  <p className="text-[11px] text-gray-500">{preset.modelsHint}</p>
-                )}
-                <p className="text-[10px] text-gray-400 tabular-nums truncate">
-                  {preset.sizes
-                    .map((s) => `${s}:${preset.insoleCm[s] ?? '—'}`)
-                    .join(' • ')}
-                </p>
+
+                <table className="w-full border-collapse text-xs tabular-nums">
+                  <thead>
+                    <tr className="bg-zinc-50/80 text-[10px] leading-tight text-zinc-500 border-b border-gray-200">
+                      <th className="py-1.5 px-2 text-center font-bold border-r border-gray-200 w-10">
+                        Розм.
+                      </th>
+                      <th className="py-1.5 px-2 text-center font-bold border-r border-gray-200">
+                        Устілка
+                        <span className="block text-[9px] font-medium text-zinc-400">
+                          (колодка)
+                        </span>
+                      </th>
+                      <th className="py-1.5 px-2 text-center font-bold">
+                        Реком.
+                        <span className="block text-[9px] font-medium text-zinc-400">
+                          стопа
+                        </span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orderedSizes.map((sz) => {
+                      const insole = preset.insoleCm[sz];
+                      const foot =
+                        typeof insole === 'number' && !Number.isNaN(insole)
+                          ? Number((insole - 0.5).toFixed(1))
+                          : null;
+                      return (
+                        <tr
+                          key={sz}
+                          className="border-b border-gray-100 last:border-b-0 hover:bg-zinc-50/70"
+                        >
+                          <td className="py-1 px-2 text-center font-extrabold text-zinc-900 bg-gray-50/60 border-r border-gray-200">
+                            {sz}
+                          </td>
+                          <td className="py-1 px-2 text-center font-semibold text-zinc-800 border-r border-gray-100">
+                            {typeof insole === 'number' ? insole : '—'}
+                          </td>
+                          <td className="py-1 px-2 text-center font-medium text-zinc-600">
+                            {foot !== null ? foot : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openEditLastForm(preset)}
-                  className="p-1.5 rounded-lg hover:bg-white text-gray-500 hover:text-black"
-                  title="Редагувати колодку"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteLast(preset)}
-                  className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600"
-                  title="Видалити колодку"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
