@@ -65,6 +65,8 @@ import {
 import { useSettings } from '../../context/SettingsContext';
 import { compressImageToWebp } from '../../lib/imageUtils';
 import { lastPresetToSizeChart } from '../../lib/lastPresets';
+import { getEditableSizes, sortSizes } from '../../lib/sizes';
+import { CustomSizeAdder } from '../../components/CustomSizeAdder';
 import { BulkProductSheet, type BulkDraft } from './BulkProductSheet';
 import { ExcelBulkImportModal } from './ExcelBulkImportModal';
 import { CostSyncModal } from './CostSyncModal';
@@ -1357,14 +1359,14 @@ export const AdminProductsTab = () => {
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-8 gap-1">
-                  {AVAILABLE_SIZES.map((size) => (
+                <div className="flex flex-wrap gap-1">
+                  {getEditableSizes(newProduct.sizes || []).map((size) => (
                     <button
                       key={size}
                       type="button"
                       onClick={() => toggleSize(size)}
                       className={cn(
-                        'py-1 rounded-md border text-[11px] font-bold tabular-nums transition-all',
+                        'min-w-[32px] px-1.5 py-1 rounded-md border text-[11px] font-bold tabular-nums transition-all',
                         newProduct.sizes?.includes(size)
                           ? 'border-black bg-black text-white'
                           : 'border-gray-200 hover:border-gray-400 text-gray-700'
@@ -1374,6 +1376,15 @@ export const AdminProductsTab = () => {
                     </button>
                   ))}
                 </div>
+                <CustomSizeAdder
+                  compact
+                  onAdd={(added) =>
+                    setNewProduct((prev) => ({
+                      ...prev,
+                      sizes: sortSizes(Array.from(new Set([...(prev.sizes || []), ...added]))),
+                    }))
+                  }
+                />
 
                 {(newProduct.sizes?.length || 0) > 0 && (
                   <div className="space-y-1">

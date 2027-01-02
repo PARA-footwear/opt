@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/SettingsContext';
 import { getEffectivePrice, formatUSD } from '../lib/pricing';
 import { getSizePresets } from '../lib/sizePresets';
+import { sortSizes } from '../lib/sizes';
 
 interface QuickOrderTableProps {
   products: Product[];
@@ -26,6 +27,12 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
 
   // quantities[productId][size] = number
   const [quantities, setQuantities] = useState<Record<string, Record<string, number>>>({});
+
+  const tableSizes = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => p.sizes.forEach((s) => set.add(s)));
+    return set.size > 0 ? sortSizes(Array.from(set)) : AVAILABLE_SIZES;
+  }, [products]);
 
   const setQty = (productId: string, size: string, value: number) => {
     const clean = Math.max(0, Math.min(999, Math.floor(value || 0)));
@@ -370,13 +377,13 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
 
       {/* DESKTOP VIEW: Fast spreadsheet matrix table */}
       <div className="hidden lg:block bg-white border border-gray-200 rounded-3xl shadow-sm overflow-clip">
-        <div className="overflow-x-visible">
+        <div className={tableSizes.length > 10 ? 'overflow-x-auto' : 'overflow-x-visible'}>
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-16 z-20">
               <tr className="bg-zinc-950 text-white text-[11px] uppercase tracking-wider">
                 <th className="py-3 px-4 text-left font-bold min-w-[210px]">Модель</th>
                 <th className="py-3 px-3 text-right font-bold whitespace-nowrap">Ціна</th>
-                {AVAILABLE_SIZES.map((s) => (
+                {tableSizes.map((s) => (
                   <th key={s} className="py-3 px-1.5 text-center font-bold w-12">
                     {s}
                   </th>
@@ -468,7 +475,7 @@ export const QuickOrderTable: React.FC<QuickOrderTableProps> = ({
                       )}
                     </td>
 
-                    {AVAILABLE_SIZES.map((size) => {
+                    {tableSizes.map((size) => {
                       const hasSize = product.sizes.includes(size);
                       const val = row[size] || 0;
                       const canOrder = canViewPrices;

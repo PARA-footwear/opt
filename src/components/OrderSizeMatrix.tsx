@@ -20,7 +20,9 @@ export const OrderSizeMatrix = ({
   const [copied, setCopied] = useState(false);
 
   const { sizes, rows, grandTotal } = useMemo(() => {
-    const sizeSet = new Set<string>(BASE_SIZES);
+    const standardSet = new Set(['39', ...BASE_SIZES]);
+    const hasStandard = items.some((item) => item.size && standardSet.has(String(item.size).trim()));
+    const sizeSet = new Set<string>(hasStandard ? BASE_SIZES : []);
     const modelMap = new Map<string, Record<string, number>>();
 
     items.forEach((item) => {

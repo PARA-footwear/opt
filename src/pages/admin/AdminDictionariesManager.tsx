@@ -6,6 +6,8 @@ import { db, doc, setDoc } from '../../firebase';
 import { useSettings } from '../../context/SettingsContext';
 import { AVAILABLE_SIZES } from '../../types';
 import type { ShoeLastPreset } from '../../lib/lastPresets';
+import { getEditableSizes, sortSizes } from '../../lib/sizes';
+import { CustomSizeAdder } from '../../components/CustomSizeAdder';
 
 type DictKey =
   | 'customColors'
@@ -357,14 +359,14 @@ export const AdminDictionariesManager: React.FC = () => {
               <span className="text-[10px] font-bold uppercase text-gray-400 tracking-widest block">
                 Розміри колодки
               </span>
-              <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
-                {AVAILABLE_SIZES.map((sz) => (
+              <div className="flex flex-wrap gap-1.5">
+                {getEditableSizes(lastSizes).map((sz) => (
                   <button
                     key={sz}
                     type="button"
                     onClick={() => toggleLastSize(sz)}
                     className={cn(
-                      'py-1.5 rounded-lg border text-xs font-bold tabular-nums transition-colors',
+                      'min-w-[40px] px-2 py-1.5 rounded-lg border text-xs font-bold tabular-nums transition-colors',
                       lastSizes.includes(sz)
                         ? 'bg-black text-white border-black'
                         : 'bg-white text-gray-600 border-gray-200 hover:border-black'
@@ -374,6 +376,11 @@ export const AdminDictionariesManager: React.FC = () => {
                   </button>
                 ))}
               </div>
+              <CustomSizeAdder
+                onAdd={(added) =>
+                  setLastSizes((prev) => sortSizes(Array.from(new Set([...prev, ...added]))))
+                }
+              />
             </div>
 
             {lastSizes.length > 0 && (

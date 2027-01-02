@@ -113,8 +113,10 @@ function renderOrderMatrixPngBase64(params: {
   if (typeof document === 'undefined') return null;
   try {
     const byModel = new Map<string, Record<string, number>>();
-    const extraSizes = new Set<string>();
+    const presentSizes = new Set<string>();
+    const standardSet = new Set(['39', '40', '41', '42', '43', '44', '45', '46']);
     let has39 = false;
+    let hasStandard = false;
 
     for (const item of params.items) {
       const name = item.name || 'Модель';
@@ -125,17 +127,23 @@ function renderOrderMatrixPngBase64(params: {
       const row = byModel.get(name)!;
       if (sz) {
         row[sz] = (row[sz] || 0) + qty;
+        presentSizes.add(sz);
         if (sz === '39') has39 = true;
-        if (!['39', '40', '41', '42', '43', '44', '45', '46'].includes(sz)) {
-          extraSizes.add(sz);
-        }
+        if (standardSet.has(sz)) hasStandard = true;
       }
     }
 
-    const baseSizes = has39
-      ? ['39', '40', '41', '42', '43', '44', '45', '46']
-      : ['40', '41', '42', '43', '44', '45', '46'];
-    const sizes = [...baseSizes, ...Array.from(extraSizes)].sort((a, b) => Number(a) - Number(b));
+    const baseSizes = hasStandard
+      ? has39
+        ? ['39', '40', '41', '42', '43', '44', '45', '46']
+        : ['40', '41', '42', '43', '44', '45', '46']
+      : [];
+    const sizes = Array.from(new Set([...baseSizes, ...presentSizes])).sort((a, b) => {
+      const na = Number(a);
+      const nb = Number(b);
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+      return a.localeCompare(b, 'uk', { numeric: true });
+    });
     const models = Array.from(byModel.keys()).sort((a, b) => a.localeCompare(b, 'uk'));
     if (models.length === 0) return null;
 

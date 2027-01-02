@@ -46,6 +46,8 @@ import {
 import { useSettings } from '../context/SettingsContext';
 import { lastPresetToSizeChart } from '../lib/lastPresets';
 import { compressImageToWebp } from '../lib/imageUtils';
+import { getEditableSizes, sortSizes } from '../lib/sizes';
+import { CustomSizeAdder } from './CustomSizeAdder';
 
 interface SortablePhotoCardProps {
   id: string;
@@ -636,8 +638,8 @@ export const AdminQuickEditModal: React.FC<AdminQuickEditModalProps> = ({ produc
               <label className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">
                 Розміри в наявності
               </label>
-              <div className="grid grid-cols-8 gap-1">
-                {AVAILABLE_SIZES.map((sz) => {
+              <div className="flex flex-wrap gap-1">
+                {getEditableSizes(sizes).map((sz) => {
                   const active = sizes.includes(sz);
                   return (
                     <button
@@ -645,7 +647,7 @@ export const AdminQuickEditModal: React.FC<AdminQuickEditModalProps> = ({ produc
                       type="button"
                       onClick={() => toggleSize(sz)}
                       className={cn(
-                        'py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors',
+                        'min-w-[34px] px-1.5 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors',
                         active
                           ? 'bg-zinc-950 text-white'
                           : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
@@ -656,6 +658,12 @@ export const AdminQuickEditModal: React.FC<AdminQuickEditModalProps> = ({ produc
                   );
                 })}
               </div>
+              <CustomSizeAdder
+                compact
+                onAdd={(added) =>
+                  setSizes((prev) => sortSizes(Array.from(new Set([...prev, ...added]))))
+                }
+              />
             </div>
           </div>
 

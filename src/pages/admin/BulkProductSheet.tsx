@@ -11,6 +11,8 @@ import {
 import { lastPresetToSizeChart } from '../../lib/lastPresets';
 import { computeWholesaleFromCost, type MarkupConfig } from '../../lib/pricing';
 import { useSettings } from '../../context/SettingsContext';
+import { getEditableSizes, sortSizes } from '../../lib/sizes';
+import { CustomSizeAdder } from '../../components/CustomSizeAdder';
 
 export interface BulkDraft {
   name: string;
@@ -1819,8 +1821,8 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {AVAILABLE_SIZES.map((sz) => {
+                <div className="flex flex-wrap gap-1.5">
+                  {getEditableSizes(d.sizes).map((sz) => {
                     const active = d.sizes.includes(sz);
                     return (
                       <button
@@ -1829,11 +1831,11 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                         onClick={() => {
                           const next = active
                             ? d.sizes.filter((s) => s !== sz)
-                            : [...d.sizes, sz].sort((a, b) => Number(a) - Number(b));
+                            : sortSizes([...d.sizes, sz]);
                           updateRow(sizeEditorProduct.id, sizeEditorProduct, { sizes: next });
                         }}
                         className={cn(
-                          'py-1.5 rounded-lg border text-xs font-bold tabular-nums',
+                          'min-w-[40px] px-2 py-1.5 rounded-lg border text-xs font-bold tabular-nums',
                           active
                             ? 'bg-black text-white border-black'
                             : 'bg-white text-gray-600 border-gray-200 hover:border-black'
@@ -1844,6 +1846,14 @@ export const BulkProductSheet: React.FC<BulkProductSheetProps> = ({
                     );
                   })}
                 </div>
+                <CustomSizeAdder
+                  compact
+                  onAdd={(added) =>
+                    updateRow(sizeEditorProduct.id, sizeEditorProduct, {
+                      sizes: sortSizes(Array.from(new Set([...d.sizes, ...added]))),
+                    })
+                  }
+                />
               </div>
 
               {d.sizes.length > 0 && (
